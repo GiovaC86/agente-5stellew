@@ -1,10 +1,8 @@
 name: 5 Stelle W — Agente Autonomo Gratuito
 
 on:
-  # Gira da solo sul cloud di GitHub 3 volte al giorno (08:15, 13:15, 19:15 ora italiana circa) a COSTO ZERO
   schedule:
     - cron: '15 7,12,18 * * *'
-  # Permette anche l'avvio manuale con 1 click dal browser o dallo smartphone (app GitHub)
   workflow_dispatch:
     inputs:
       force_video_url:
@@ -62,6 +60,7 @@ jobs:
           FORCE_VIDEO_URL: ${{ github.event.inputs.force_video_url }}
           FORCE_SPEAKER: ${{ github.event.inputs.force_speaker }}
         run: |
+          echo "FORCE_VIDEO_URL length: ${#FORCE_VIDEO_URL}"
           python3 run_cycle.py
 
       - name: Salva MP4 prodotto come Artifact scaricabile da Web (7 giorni)
