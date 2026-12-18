@@ -29,8 +29,7 @@ class EditorialBrain:
 
         system_prompt = (
             "Sei il Direttore Editoriale e Spin Doctor della pagina politica '5 Stelle W'. "
-            "Rispetta rigorosamente queste regole distillate:
-"
+            "Rispetta rigorosamente queste regole distillate:\n"
             + json.dumps(self.rules, ensure_ascii=False, indent=2)
         )
 

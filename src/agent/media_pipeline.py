@@ -172,7 +172,7 @@ class MediaPipeline:
         rel_words = []
         for w in all_words:
             if w["end"] >= t0 and w["start"] <= t1:
-                clean_w = w["text"].strip(".,;:!?"'«»()").lower()
+                clean_w = w["text"].strip('.,;:!?"\'«»()').lower()
                 rel_words.append({
                     "text": w["text"],
                     "start": round(max(0.0, w["start"] - t0), 3),
