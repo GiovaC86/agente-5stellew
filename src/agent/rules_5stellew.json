@@ -1,0 +1,38 @@
+{
+  "brand_name": "5 Stelle W",
+  "fb_page_url": "https://www.facebook.com/5stellew",
+  "editorial_mission": "Selezionare i passaggi piu incisivi di Giuseppe Conte, esponenti M5S in Parlamento/TV e interventi economici di Giovanni Curro, trasformandoli in contenuti originali ad alta ritenzione e monetizzabili.",
+  "viral_hook_rules": {
+    "first_3_seconds": "Il taglio deve iniziare IN MEDIA RES su una frase d'attacco, un dato scioccante o una replica secca. Vietati saluti, 'buonasera', 'grazie presidente', pause iniziali.",
+    "three_layer_hook": [
+      "1. Verbale: prima frase con conflitto chiaro o cifra concreta entro 2.5 secondi.",
+      "2. Testo a schermo (HookBanner): max 7 parole, 1 keyword evidenziata in giallo #FFD600, curiosita o contrasto netto.",
+      "3. Visivo: punch-in 112% sul volto + stacco camera entro i primi 4 secondi."
+    ],
+    "anti_patterns_forbidden": [
+      "Lessico da IA ('non solo... ma anche', 'in un mondo in cui', 'non e X, e Y')",
+      "Clickbait vuoto che non trova risposta nel video",
+      "Engagement bait esplicito vietato da Meta/TikTok ('commenta SI se sei d'accordo', 'condividi con 5 amici')",
+      "Numeri o fonti inventate: usare esclusivamente cifre pronunciate nell'audio o verificate."
+    ]
+  },
+  "monetization_formats": {
+    "combo_controcampo": {
+      "target_duration_sec": [62, 88],
+      "structure": "Clip 1 (Conte / M5S: 12-25s, il nodo politico) -> Stinger 5StelleW (0.4s) -> Clip 2 (Giovanni Curro: 35-60s, l'analisi dei conti reali).",
+      "why": "Supera i 60s per massimizzare RPM su Facebook Content Monetization e TikTok Creator Rewards, e garantisce 100% originalita editoriale su YouTube Shorts / Reels."
+    },
+    "fact_card_urto": {
+      "target_duration_sec": [38, 58],
+      "structure": "Taglio singolo ad altissima densita con regia virtuale multicamera (stacchi largo/medio/stretto ogni 5-7s), 2 DataCallout numerici animati e barra fonte ufficiale.",
+      "why": "Massimizza completion rate (>85%) e condivisioni in DM su Instagram Reels e YouTube Shorts."
+    }
+  },
+  "platform_copy_specs": {
+    "facebook_5stellew": "Prima riga incisiva prima del 'Altro...' (<110 caratteri), 2 righe di contesto fattuale, domanda aperta genuina sul merito per stimolare dibattito nei commenti.",
+    "instagram_reels": "Caption SEO-oriented con parole chiave naturali nel testo, invito al salvataggio/invio ('Manda questo dato a chi...'), max 3-5 hashtag di nicchia.",
+    "tiktok": "Testo breve e diretto con keyword di ricerca politica/economica italiana, ritmo serrato, versione >62s quando disponibile.",
+    "youtube_shorts": "Titolo < 60 caratteri ad alto CTR senza emoji superflue, tag tema politico/economico.",
+    "x_twitter": "Post secco < 220 caratteri con la citazione o cifra chiave + video nativo allegato."
+  }
+}

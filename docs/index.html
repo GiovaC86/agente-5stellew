@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>5 Stelle W — Dashboard Serverless Gratuita</title>
+<style>
+  body{font-family:Inter,system-ui,sans-serif;background:#090a0f;color:#f3f4f6;margin:0;padding:24px}
+  .bar{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #FFD600;padding-bottom:14px;margin-bottom:22px;flex-wrap:wrap;gap:10px}
+  h1{margin:0;font-size:21px} .gold{color:#FFD600}
+  .card{background:#13151d;border:1px solid #262936;border-radius:10px;padding:18px;margin-bottom:20px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:11px 9px;border-bottom:1px solid #232634;text-align:left}
+  th{color:#FFD600;font-size:12px;text-transform:uppercase}
+  a{color:#93c5fd;text-decoration:none}
+  .pill{padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;background:#1d6b35;color:#fff}
+</style></head>
+<body>
+  <div class="bar">
+    <div><h1>⭐ <span class="gold">5 STELLE W</span> — Regia Web Gratuita (GitHub Actions)</h1>
+    <small>Hosting: 0 € | Server: 0 € | Token Claude Pro: 0</small></div>
+  </div>
+  <div class="card">
+    <h3>Ultimi Tagli Elaborati in Cloud</h3>
+    <table>
+      <thead><tr><th>Data</th><th>Oratore</th><th>Video Sorgente</th><th>Outlier</th><th>Score</th><th>Stato</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6">Caricamento storico...</td></tr></tbody>
+    </table>
+  </div>
+  <script>
+    fetch('../state/history.json').then(r=>r.json()).then(data=>{
+      const tb = document.getElementById('rows');
+      if(!data.length){ tb.innerHTML='<tr><td colspan="6">Nessun ciclo ancora registrato.</td></tr>'; return; }
+      tb.innerHTML = data.map(v => `<tr>
+        <td>${v.created_at}</td>
+        <td><strong>${v.source_name}</strong></td>
+        <td><a href="${v.url}" target="_blank">${v.title}</a></td>
+        <td>${v.outlier_ratio}x</td>
+        <td><strong>${v.viral_score}/100</strong></td>
+        <td><span class="pill">${v.status}</span></td>
+      </tr>`).join('');
+    }).catch(()=>{
+      document.getElementById('rows').innerHTML='<tr><td colspan="6">Avvia il primo workflow da GitHub Actions per generare state/history.json.</td></tr>';
+    });
+  </script>
+</body></html>
