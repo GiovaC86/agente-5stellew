@@ -12,15 +12,15 @@ sources:
   # Canali YouTube / Feed pubblici monitorati via RSS + yt-dlp (zero chiavi API richieste per lo scouting)
   youtube_channels:
     - name: "Giuseppe Conte"
-      url: "https://www.youtube.com/@GiuseppeConteUfficiale/videos"
+      url: "https://www.youtube.com/@GiuseppeConteIT/videos"
       role: "leader"
       baseline_views_per_hour: 450
     - name: "MoVimento 5 Stelle"
-      url: "https://www.youtube.com/@MoVimento5Stelle/videos"
+      url: "https://www.youtube.com/@MoVimento-5-stelle/videos"
       role: "partito"
       baseline_views_per_hour: 250
     - name: "Giovanni Curro"
-      url: "https://www.youtube.com/@GiovanniCurro/videos"
+      url: "https://www.youtube.com/@Giovanni_Curro/shorts"
       role: "curro"
       baseline_views_per_hour: 80
 
