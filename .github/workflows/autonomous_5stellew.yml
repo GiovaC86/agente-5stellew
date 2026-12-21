@@ -44,16 +44,12 @@ jobs:
         with:
           deno-version: v2.x
 
-      - name: Installa FFmpeg + yt-dlp Master + Playwright + Remotion
+      - name: Installa FFmpeg + yt-dlp Nightly + Playwright + Remotion
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
           pip install -r requirements.txt
-          pip install -U --force-reinstall \
-            "yt-dlp[default] @ https://github.com/yt-dlp/yt-dlp/archive/master.tar.gz" \
-            "yt-dlp-ejs @ https://github.com/yt-dlp/ejs/archive/main.tar.gz" \
-            bgutil-ytdlp-pot-provider \
-            playwright
-          playwright install chromium
+          pip install -U --pre "yt-dlp[default]" yt-dlp-ejs bgutil-ytdlp-pot-provider playwright
+          playwright install --with-deps chromium
           yt-dlp --version
           cd remotion-kit && npm install --no-audit --no-fund
 
