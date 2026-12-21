@@ -1,4 +1,3 @@
-"""Modulo 1: Radar Social & Outlier Detector (Zero Token LLM).
 Scansiona i canali YouTube/social di Conte, M5S e Giovanni Curro,
 calcola la velocita di crescita (Outlier Score) ed evita duplicati tramite SQLite.
 """
