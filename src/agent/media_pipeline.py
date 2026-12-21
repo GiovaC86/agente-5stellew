@@ -1,9 +1,9 @@
 """Modulo 3: Pipeline Audio/Video Autonoma (faster-whisper + Face Crop 9:16 + Remotion).
-1. Scarica solo l'audio leggero per trascrivere l'intero video a costo zero.
+1. Scarica solo l'audio leggero per trascrivere l'intero video a costo zero (con fallback client YouTube zero-cookie).
 2. Scarica chirurgicamente in 1080p SOLO la finestra [start_sec, end_sec].
-3. Rileva la posizione orizzontale del volto (OpenCV/Haar/DNN leggero per VPS) e ritaglia in 9:16 (1080x1920).
+3. Rileva la posizione orizzontale del volto (OpenCV/Haar) e ritaglia in 9:16 (1080x1920).
 4. Normalizza l'audio a -14 LUFS (standard montatore curro-os).
-5. Costruisce props.json e invoca Remotion Headless per generare l'MP4 animato col kit 5 Stelle W.
+5. Costruisce props.json (inclusi dati header canale e outro "Segui la pagina") e invoca Remotion Headless.
 """
 import json
 import logging
@@ -16,12 +16,20 @@ import cv2
 
 logger = logging.getLogger("5stellew.media")
 
+# Client alternativi yt-dlp per ridurre i blocchi anti-bot su GitHub Actions senza cookie
+YT_PLAYER_CLIENTS = [
+    "android,web",
+    "ios,web",
+    "tv_embedded,web",
+    "mweb,web",
+]
+
 
 class MediaPipeline:
     def __init__(self, work_root: Path, config: dict):
         self.work_root = work_root
         self.cfg = config.get("video_engine", {})
-        self.remotion_dir = Path(self.cfg.get("remotion_dir", "/app/remotion-kit"))
+        self.remotion_dir = Path(self.cfg.get("remotion_dir", "remotion-kit"))
         self._whisper = None
 
     def _get_whisper(self):
@@ -31,18 +39,42 @@ class MediaPipeline:
             self._whisper = WhisperModel(model_name, device="cpu", compute_type="int8")
         return self._whisper
 
+    def _run_yt_dlp_resilient(self, base_args: List[str], url: str, timeout: int = 180) -> None:
+        """Esegue yt-dlp provando piu player_client a zero cookie (e usa /tmp/cookies.txt solo se presente)."""
+        cookies_path = Path("/tmp/cookies.txt")
+        cookie_args = ["--cookies", str(cookies_path)] if cookies_path.exists() else []
+        last_err = None
+
+        for client in YT_PLAYER_CLIENTS:
+            cmd = [
+                "yt-dlp",
+                "--no-playlist",
+                "--extractor-args", f"youtube:player_client={client}",
+                *cookie_args,
+                *base_args,
+                url,
+            ]
+            try:
+                logger.info("Avvio yt-dlp con player_client=%s...", client)
+                subprocess.run(cmd, check=True, timeout=timeout)
+                return
+            except subprocess.CalledProcessError as exc:
+                logger.warning("yt-dlp fallito con client=%s (exit %s), provo fallback...", client, exc.returncode)
+                last_err = exc
+
+        if last_err is not None:
+            raise last_err
+
     def download_audio_and_transcribe(self, url: str, job_dir: Path) -> List[Dict]:
         """Scarica solo la traccia audio compressa e trascrive parola-per-parola."""
         job_dir.mkdir(parents=True, exist_ok=True)
         audio_path = job_dir / "full_audio.m4a"
-        cmd = [
-            "yt-dlp",
-            "-f", "ba[ext=m4a]/ba",
-            "--no-playlist",
-            "-o", str(audio_path),
+        audio_path.unlink(missing_ok=True)
+        self._run_yt_dlp_resilient(
+            ["-f", "ba[ext=m4a]/ba", "-o", str(audio_path)],
             url,
-        ]
-        subprocess.run(cmd, check=True, timeout=180)
+            timeout=180,
+        )
         return self.transcribe_file(audio_path)
 
     def transcribe_file(self, media_path: Path) -> List[Dict]:
@@ -68,17 +100,19 @@ class MediaPipeline:
     ) -> Tuple[Path, float]:
         """Scarica solo il segmento [start_sec, end_sec], centra il volto in 9:16 e normalizza a -14 LUFS."""
         raw_clip = out_mp4.parent / f"raw_{out_mp4.name}"
+        raw_clip.unlink(missing_ok=True)
         section_arg = f"*{max(0.0, start_sec - 0.25):.2f}-{end_sec + 0.25:.2f}"
-        cmd = [
-            "yt-dlp",
-            "-f", "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080]",
-            "--download-sections", section_arg,
-            "--force-keyframes-at-cuts",
-            "--merge-output-format", "mp4",
-            "-o", str(raw_clip),
+        self._run_yt_dlp_resilient(
+            [
+                "-f", "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080]",
+                "--download-sections", section_arg,
+                "--force-keyframes-at-cuts",
+                "--merge-output-format", "mp4",
+                "-o", str(raw_clip),
+            ],
             url,
-        ]
-        subprocess.run(cmd, check=True, timeout=180)
+            timeout=180,
+        )
 
         face_x_ratio = self._detect_speaker_x_center(raw_clip)
         self._convert_to_vertical_lufs(raw_clip, out_mp4, face_x_ratio)
@@ -107,7 +141,6 @@ class MediaPipeline:
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
             faces = cascade.detectMultiScale(gray, scaleFactor=1.15, minNeighbors=5, minSize=(48, 48))
             if len(faces) > 0:
-                # Prende il volto piu grande (l'oratore principale)
                 fx, fy, fw, fh = max(faces, key=lambda b: b[2] * b[3])
                 centers.append((fx + fw / 2.0) / w)
         cap.release()
@@ -120,7 +153,6 @@ class MediaPipeline:
         """Ritaglia 9:16 centrato sull'oratore (o mantiene 9:16 se gia verticale) e applica loudnorm -14 LUFS."""
         lufs = self.cfg.get("target_lufs", -14.0)
         tp = self.cfg.get("true_peak", -1.0)
-        # Scala l'altezza a 1920 e ritaglia una finestra 1080 centrata su x_ratio entro i bordi validi
         vf = (
             f"scale=-2:1920,"
             f"crop=1080:1920:'clip(iw*{x_ratio:.3f}-540,0,iw-1080)':0,"
@@ -191,6 +223,9 @@ class MediaPipeline:
             "primaryVideo": f"jobs/{p_name}",
             "primaryDuration": primary_dur,
             "speakerTag": plan.get("speaker_tag", "MoVimento 5 Stelle"),
+            "brandHeader": "5 STELLE W",
+            "outroCta": "SEGUI LA PAGINA",
+            "outroHandle": "@5stellew",
             "banner": plan.get("banner"),
             "words": rel_words,
             "callouts": [
@@ -232,7 +267,6 @@ class MediaPipeline:
         ]
         subprocess.run(cmd, cwd=str(self.remotion_dir), check=True, timeout=600)
 
-        # Pulizia file temporanei in public/jobs
         (pub_dir / p_name).unlink(missing_ok=True)
         if is_combo:
             (pub_dir / f"curro_{output_mp4.stem}.mp4").unlink(missing_ok=True)
