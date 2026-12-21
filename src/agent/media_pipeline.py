@@ -1,10 +1,14 @@
 """Modulo 3: Pipeline Audio/Video Autonoma (faster-whisper + Face Crop 9:16 + Remotion).
-Compatibile con Deno EJS + bgutil PO-Token + Cookie fallback su GitHub Actions.
+Include:
+- yt-dlp GitHub Master + Deno singolo pulito + bgutil PO-Token
+- Fallback API Mirror (Piped / Invidious) + Fallback Browser Chromium reale (Playwright)
 """
 import json
 import logging
+import re
 import shutil
 import subprocess
+import urllib.request
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -28,69 +32,57 @@ class MediaPipeline:
         return self._whisper
 
     def _js_runtime_args(self) -> List[str]:
-        """Rileva il percorso assoluto di deno o node per evitare che yt-dlp non li trovi nel PATH."""
-        runtimes = []
+        """Passa UN SOLO runtime JS con sintassi pulita (senza virgole!). Deno e' abilitato di default in yt-dlp."""
         deno_bin = shutil.which("deno")
-        node_bin = shutil.which("node")
         if deno_bin:
-            runtimes.append(f"deno:{deno_bin}")
+            return ["--js-runtimes", f"deno:{deno_bin}"]
+        node_bin = shutil.which("node")
         if node_bin:
-            runtimes.append(f"node:{node_bin}")
-        if not runtimes:
-            return []
-        return ["--js-runtimes", ",".join(runtimes)]
+            return ["--js-runtimes", f"node:{node_bin}"]
+        return []
 
-    def _run_yt_dlp_resilient(self, base_args: List[str], url: str, timeout: int = 240) -> None:
-        """Esegue yt-dlp combinando Deno EJS + PO-Token (bgutil) + Cookie fallback."""
+    def _extract_video_id(self, url: str) -> str:
+        m = re.search(r"(?:v=|/shorts/|youtu\.be/)([\w-]{11})", url)
+        return m.group(1) if m else ""
+
+    def _run_yt_dlp_resilient(self, base_args: List[str], url: str, timeout: int = 240) -> bool:
+        """Tenta yt-dlp con Deno pulito + bgutil PO-Token + player_js_variant compatibile."""
         cookies_path = Path("/tmp/cookies.txt")
         has_cookies = cookies_path.exists() and cookies_path.stat().st_size > 0
         js_args = self._js_runtime_args()
         pot_arg = "youtubepot-bgutilhttp:base_url=http://127.0.0.1:4416"
 
-        # Ordine ottimale:
-        # 1) Senza cookie + PO-Token bgutil + client mweb/web (evita blocco SABR-only legato all'account!)
-        # 2) Con cookie + PO-Token bgutil + web_creator / tv / web_safari
-        # 3) Con cookie + default client + Deno EJS
-        # 4) Senza cookie + android_vr
-        strategies: List[Tuple[str, List[str]]] = [
-            (
-                "pot+nocookies+mweb,web",
-                [
-                    "--extractor-args", f"youtube:player_client=mweb,web;{pot_arg}",
-                ],
-            ),
-            (
-                "pot+nocookies+web_safari,ios",
-                [
-                    "--extractor-args", f"youtube:player_client=web_safari,ios;{pot_arg}",
-                ],
-            ),
-        ]
-
+        strategies: List[Tuple[str, List[str]]] = []
         if has_cookies:
             strategies.append((
-                "pot+cookies+web_creator,web_safari",
+                "cookies+default+deno",
                 [
                     "--cookies", str(cookies_path),
-                    "--extractor-args", f"youtube:player_client=web_creator,web_safari,tv;{pot_arg}",
+                    "--extractor-args", f"youtube:{pot_arg}",
                 ],
             ))
             strategies.append((
-                "pot+cookies+default",
+                "cookies+web_safari+main_js",
                 [
                     "--cookies", str(cookies_path),
-                    "--extractor-args", pot_arg,
+                    "--extractor-args", f"youtube:player_client=web_safari,web;player_js_variant=main;{pot_arg}",
+                ],
+            ))
+            strategies.append((
+                "cookies+mweb+hls",
+                [
+                    "--cookies", str(cookies_path),
+                    "--extractor-args", f"youtube:player_client=mweb,tv;formats=missing_pot;{pot_arg}",
                 ],
             ))
 
         strategies.append((
-            "nocookies+android_vr",
+            "nocookies+pot+default",
             [
-                "--extractor-args", "youtube:player_client=android_vr",
+                "--extractor-args", f"youtube:formats=missing_pot;{pot_arg}",
             ],
         ))
 
-        last_err: Optional[Exception] = None
         for label, extra_args in strategies:
             cmd = [
                 "yt-dlp",
@@ -104,23 +96,238 @@ class MediaPipeline:
             try:
                 logger.info("Avvio yt-dlp strategia=%s...", label)
                 subprocess.run(cmd, check=True, timeout=timeout)
-                logger.info("Download riuscito con strategia=%s!", label)
-                return
+                logger.info("Download yt-dlp riuscito con strategia=%s!", label)
+                return True
             except subprocess.CalledProcessError as exc:
-                logger.warning("yt-dlp fallito con strategia=%s (exit %s), provo fallback...", label, exc.returncode)
-                last_err = exc
+                logger.warning("yt-dlp fallito con strategia=%s (exit %s)...", label, exc.returncode)
 
-        if last_err is not None:
-            raise last_err
+        return False
+
+    def _download_via_invidious_or_piped(self, url: str, dest_mp4: Path) -> bool:
+        """Fallback 2: scarica lo stream MP4 progressivo tramite API pubbliche Piped/Invidious."""
+        vid = self._extract_video_id(url)
+        if not vid:
+            return False
+
+        piped_apis = [
+            f"https://pipedapi.kavin.rocks/streams/{vid}",
+            f"https://pipedapi.adminforge.de/streams/{vid}",
+            f"https://api.piped.private.coffee/streams/{vid}",
+        ]
+        headers = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) Chrome/126.0.0.0 Safari/537.36"}
+
+        for api_url in piped_apis:
+            try:
+                logger.info("Provo fallback Piped API: %s", api_url)
+                req = urllib.request.Request(api_url, headers=headers)
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                hls_url = data.get("hls")
+                if hls_url:
+                    subprocess.run(
+                        [
+                            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                            "-i", hls_url, "-c", "copy", str(dest_mp4),
+                        ],
+                        check=True,
+                        timeout=240,
+                    )
+                    if dest_mp4.exists() and dest_mp4.stat().st_size > 50_000:
+                        logger.info("Download riuscito tramite Piped HLS!")
+                        return True
+
+                v_streams = [s for s in data.get("videoStreams", []) if not s.get("videoOnly") and s.get("url")]
+                if v_streams:
+                    stream_url = v_streams[0]["url"]
+                    subprocess.run(
+                        [
+                            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                            "-i", stream_url, "-c", "copy", str(dest_mp4),
+                        ],
+                        check=True,
+                        timeout=240,
+                    )
+                    if dest_mp4.exists() and dest_mp4.stat().st_size > 50_000:
+                        logger.info("Download riuscito tramite Piped progressive MP4!")
+                        return True
+            except Exception as exc:
+                logger.warning("Piped API %s non disponibile: %s", api_url, exc)
+
+        invidious_apis = [
+            f"https://inv.nadeko.net/api/v1/videos/{vid}",
+            f"https://invidious.nerdvpn.de/api/v1/videos/{vid}",
+            f"https://yewtu.be/api/v1/videos/{vid}",
+        ]
+        for api_url in invidious_apis:
+            try:
+                logger.info("Provo fallback Invidious API: %s", api_url)
+                req = urllib.request.Request(api_url, headers=headers)
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+                fmt_streams = data.get("formatStreams", [])
+                if fmt_streams and fmt_streams[0].get("url"):
+                    stream_url = fmt_streams[-1]["url"]
+                    subprocess.run(
+                        [
+                            "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                            "-i", stream_url, "-c", "copy", str(dest_mp4),
+                        ],
+                        check=True,
+                        timeout=240,
+                    )
+                    if dest_mp4.exists() and dest_mp4.stat().st_size > 50_000:
+                        logger.info("Download riuscito tramite Invidious MP4!")
+                        return True
+            except Exception as exc:
+                logger.warning("Invidious API %s non disponibile: %s", api_url, exc)
+
+        return False
+
+    def _load_netscape_cookies_for_playwright(self, cookies_file: Path) -> List[Dict]:
+        cookies = []
+        if not cookies_file.exists():
+            return cookies
+        for line in cookies_file.read_text(encoding="utf-8", errors="ignore").splitlines():
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split("\t")
+            if len(parts) >= 7:
+                domain, _, path, secure, expires, name, value = parts[:7]
+                item = {
+                    "name": name,
+                    "value": value,
+                    "domain": domain,
+                    "path": path,
+                    "secure": secure.upper() == "TRUE",
+                }
+                try:
+                    exp_int = int(expires)
+                    if exp_int > 0:
+                        item["expires"] = exp_int
+                except ValueError:
+                    pass
+                cookies.append(item)
+        return cookies
+
+    def _download_via_playwright_chromium(self, url: str, dest_mp4: Path) -> bool:
+        """Fallback 3: apre YouTube con un vero Chromium headless + cookie ed estrae gli URL firmati dal browser."""
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            logger.warning("Playwright non installato, salto fallback browser.")
+            return False
+
+        logger.info("Avvio fallback Chromium reale (Playwright) su %s...", url)
+        captured_video: List[str] = []
+        captured_audio: List[str] = []
+
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(
+                    headless=True,
+                    args=["--autoplay-policy=no-user-gesture-required", "--mute-audio"],
+                )
+                context = browser.new_context(
+                    user_agent=(
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+                    ),
+                    locale="it-IT",
+                )
+                pw_cookies = self._load_netscape_cookies_for_playwright(Path("/tmp/cookies.txt"))
+                if pw_cookies:
+                    context.add_cookies(pw_cookies)
+
+                page = context.new_page()
+
+                def on_request(req):
+                    u = req.url
+                    if "googlevideo.com/videoplayback" in u:
+                        clean_u = re.sub(r"&range=[^&]+", "", u)
+                        clean_u = re.sub(r"&rn=[^&]+", "", clean_u)
+                        clean_u = re.sub(r"&rbuf=[^&]+", "", clean_u)
+                        if "mime=audio" in clean_u or "mime=audio%2F" in clean_u:
+                            if clean_u not in captured_audio:
+                                captured_audio.append(clean_u)
+                        elif "mime=video" in clean_u or "mime=video%2F" in clean_u:
+                            if clean_u not in captured_video:
+                                captured_video.append(clean_u)
+
+                page.on("request", on_request)
+                page.goto(url, wait_until="domcontentloaded", timeout=45000)
+                page.wait_for_timeout(5000)
+
+                # Prova anche a leggere streamingData direttamente dal player JS risolto nel browser
+                direct_muxed = page.evaluate(
+                    """() => {
+                        const pr = window.ytInitialPlayerResponse;
+                        const fmts = (pr && pr.streamingData && pr.streamingData.formats) || [];
+                        for (const f of fmts) {
+                            if (f.url) return f.url;
+                        }
+                        return null;
+                    }"""
+                )
+                ua = page.evaluate("() => navigator.userAgent")
+                browser.close()
+
+            ff_headers = f"User-Agent: {ua}\r\nReferer: https://www.youtube.com/\r\nOrigin: https://www.youtube.com\r\n"
+
+            if direct_muxed:
+                subprocess.run(
+                    [
+                        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                        "-headers", ff_headers, "-i", direct_muxed,
+                        "-c", "copy", str(dest_mp4),
+                    ],
+                    check=True,
+                    timeout=240,
+                )
+                if dest_mp4.exists() and dest_mp4.stat().st_size > 50_000:
+                    logger.info("Download riuscito tramite Playwright direct muxed URL!")
+                    return True
+
+            if captured_video and captured_audio:
+                subprocess.run(
+                    [
+                        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                        "-headers", ff_headers, "-i", captured_video[0],
+                        "-headers", ff_headers, "-i", captured_audio[0],
+                        "-c:v", "copy", "-c:a", "aac", str(dest_mp4),
+                    ],
+                    check=True,
+                    timeout=240,
+                )
+                if dest_mp4.exists() and dest_mp4.stat().st_size > 50_000:
+                    logger.info("Download riuscito tramite Playwright stream intercept!")
+                    return True
+        except Exception as exc:
+            logger.warning("Fallback Playwright fallito: %s", exc)
+
+        return False
+
+    def _ensure_full_video_fallback(self, url: str, job_dir: Path) -> Path:
+        """Scarica una sola volta l'MP4 completo tramite Piped/Invidious o Playwright e lo riusa per audio + taglio."""
+        cached_mp4 = job_dir / "fallback_full.mp4"
+        if cached_mp4.exists() and cached_mp4.stat().st_size > 50_000:
+            return cached_mp4
+
+        if self._download_via_invidious_or_piped(url, cached_mp4):
+            return cached_mp4
+
+        if self._download_via_playwright_chromium(url, cached_mp4):
+            return cached_mp4
+
+        raise RuntimeError(f"Tutti i metodi di download (yt-dlp, Piped, Invidious, Playwright) sono falliti per {url}")
 
     def download_audio_and_transcribe(self, url: str, job_dir: Path) -> List[Dict]:
-        """Scarica la traccia audio (o video leggero se audio separato assente) e trascrive."""
+        """Scarica la traccia audio (con yt-dlp o con i fallback) e trascrive parola-per-parola."""
         job_dir.mkdir(parents=True, exist_ok=True)
         for old in job_dir.glob("full_audio.*"):
             old.unlink(missing_ok=True)
 
         out_tpl = str(job_dir / "full_audio.%(ext)s")
-        self._run_yt_dlp_resilient(
+        ok = self._run_yt_dlp_resilient(
             [
                 "-f", "ba[ext=m4a]/ba/b[height<=480]/b",
                 "-o", out_tpl,
@@ -129,10 +336,14 @@ class MediaPipeline:
             timeout=240,
         )
 
-        matches = [p for p in job_dir.glob("full_audio.*") if p.suffix not in (".part", ".ytdl")]
-        if not matches:
-            raise FileNotFoundError(f"Nessun file audio scaricato in {job_dir}")
-        return self.transcribe_file(matches[0])
+        if ok:
+            matches = [p for p in job_dir.glob("full_audio.*") if p.suffix not in (".part", ".ytdl")]
+            if matches:
+                return self.transcribe_file(matches[0])
+
+        logger.warning("yt-dlp non ha scaricato l'audio: attivo i motori di backup (Piped/Invidious/Playwright)...")
+        fallback_mp4 = self._ensure_full_video_fallback(url, job_dir)
+        return self.transcribe_file(fallback_mp4)
 
     def transcribe_file(self, media_path: Path) -> List[Dict]:
         model = self._get_whisper()
@@ -155,21 +366,51 @@ class MediaPipeline:
     def download_and_crop_vertical(
         self, url: str, start_sec: float, end_sec: float, out_mp4: Path
     ) -> Tuple[Path, float]:
-        """Scarica solo il segmento [start_sec, end_sec], centra il volto in 9:16 e normalizza a -14 LUFS."""
+        """Scarica solo il segmento [start_sec, end_sec] (o taglia dal fallback locale), centra il volto in 9:16."""
         raw_clip = out_mp4.parent / f"raw_{out_mp4.stem}.mp4"
         raw_clip.unlink(missing_ok=True)
-        section_arg = f"*{max(0.0, start_sec - 0.25):.2f}-{end_sec + 0.25:.2f}"
-        self._run_yt_dlp_resilient(
-            [
-                "-f", "bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b",
-                "--download-sections", section_arg,
-                "--force-keyframes-at-cuts",
-                "--merge-output-format", "mp4",
-                "-o", str(raw_clip),
-            ],
-            url,
-            timeout=300,
-        )
+        t_start = max(0.0, start_sec - 0.25)
+        t_end = end_sec + 0.25
+
+        cached_fallback = out_mp4.parent / "fallback_full.mp4"
+        if cached_fallback.exists() and cached_fallback.stat().st_size > 50_000:
+            subprocess.run(
+                [
+                    "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                    "-ss", f"{t_start:.2f}", "-to", f"{t_end:.2f}",
+                    "-i", str(cached_fallback),
+                    "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+                    "-c:a", "aac", str(raw_clip),
+                ],
+                check=True,
+                timeout=180,
+            )
+        else:
+            section_arg = f"*{t_start:.2f}-{t_end:.2f}"
+            ok = self._run_yt_dlp_resilient(
+                [
+                    "-f", "bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b",
+                    "--download-sections", section_arg,
+                    "--force-keyframes-at-cuts",
+                    "--merge-output-format", "mp4",
+                    "-o", str(raw_clip),
+                ],
+                url,
+                timeout=300,
+            )
+            if not ok or not raw_clip.exists():
+                full_mp4 = self._ensure_full_video_fallback(url, out_mp4.parent)
+                subprocess.run(
+                    [
+                        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+                        "-ss", f"{t_start:.2f}", "-to", f"{t_end:.2f}",
+                        "-i", str(full_mp4),
+                        "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+                        "-c:a", "aac", str(raw_clip),
+                    ],
+                    check=True,
+                    timeout=180,
+                )
 
         face_x_ratio = self._detect_speaker_x_center(raw_clip)
         self._convert_to_vertical_lufs(raw_clip, out_mp4, face_x_ratio)
