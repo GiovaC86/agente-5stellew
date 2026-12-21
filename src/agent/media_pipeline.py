@@ -1,9 +1,5 @@
 """Modulo 3: Pipeline Audio/Video Autonoma (faster-whisper + Face Crop 9:16 + Remotion).
-1. Scarica solo l'audio leggero per trascrivere l'intero video (con Node.js EJS solver per YouTube).
-2. Scarica chirurgicamente in 1080p SOLO la finestra [start_sec, end_sec].
-3. Rileva la posizione orizzontale del volto (OpenCV/Haar) e ritaglia in 9:16 (1080x1920).
-4. Normalizza l'audio a -14 LUFS (standard montatore curro-os).
-5. Costruisce props.json (inclusi dati header canale e outro "Segui la pagina") e invoca Remotion Headless.
+Compatibile con Deno EJS + bgutil PO-Token + Cookie fallback su GitHub Actions.
 """
 import json
 import logging
@@ -31,32 +27,67 @@ class MediaPipeline:
             self._whisper = WhisperModel(model_name, device="cpu", compute_type="int8")
         return self._whisper
 
+    def _js_runtime_args(self) -> List[str]:
+        """Rileva il percorso assoluto di deno o node per evitare che yt-dlp non li trovi nel PATH."""
+        runtimes = []
+        deno_bin = shutil.which("deno")
+        node_bin = shutil.which("node")
+        if deno_bin:
+            runtimes.append(f"deno:{deno_bin}")
+        if node_bin:
+            runtimes.append(f"node:{node_bin}")
+        if not runtimes:
+            return []
+        return ["--js-runtimes", ",".join(runtimes)]
+
     def _run_yt_dlp_resilient(self, base_args: List[str], url: str, timeout: int = 240) -> None:
-        """Esegue yt-dlp abilitando Node.js per il solver EJS di YouTube e fallback anti-SABR."""
+        """Esegue yt-dlp combinando Deno EJS + PO-Token (bgutil) + Cookie fallback."""
         cookies_path = Path("/tmp/cookies.txt")
         has_cookies = cookies_path.exists() and cookies_path.stat().st_size > 0
+        js_args = self._js_runtime_args()
+        pot_arg = "youtubepot-bgutilhttp:base_url=http://127.0.0.1:4416"
 
-        # Strategie ordinate:
-        # 1) Con cookie + client default yt-dlp + solver JS Node
-        # 2) Con cookie + web_safari,tv (aggira esperimento SABR-only su mweb/web)
-        # 3) Senza cookie + android_vr / ios (ultimo paracadute se l'account e in SABR-only)
-        strategies: List[Tuple[str, List[str]]] = []
+        # Ordine ottimale:
+        # 1) Senza cookie + PO-Token bgutil + client mweb/web (evita blocco SABR-only legato all'account!)
+        # 2) Con cookie + PO-Token bgutil + web_creator / tv / web_safari
+        # 3) Con cookie + default client + Deno EJS
+        # 4) Senza cookie + android_vr
+        strategies: List[Tuple[str, List[str]]] = [
+            (
+                "pot+nocookies+mweb,web",
+                [
+                    "--extractor-args", f"youtube:player_client=mweb,web;{pot_arg}",
+                ],
+            ),
+            (
+                "pot+nocookies+web_safari,ios",
+                [
+                    "--extractor-args", f"youtube:player_client=web_safari,ios;{pot_arg}",
+                ],
+            ),
+        ]
+
         if has_cookies:
             strategies.append((
-                "cookies+default",
-                ["--cookies", str(cookies_path)],
+                "pot+cookies+web_creator,web_safari",
+                [
+                    "--cookies", str(cookies_path),
+                    "--extractor-args", f"youtube:player_client=web_creator,web_safari,tv;{pot_arg}",
+                ],
             ))
             strategies.append((
-                "cookies+web_safari,tv",
-                ["--cookies", str(cookies_path), "--extractor-args", "youtube:player_client=web_safari,tv,web"],
+                "pot+cookies+default",
+                [
+                    "--cookies", str(cookies_path),
+                    "--extractor-args", pot_arg,
+                ],
             ))
+
         strategies.append((
-            "nocookies+default",
-            [],
-        ))
-        strategies.append((
-            "nocookies+ios,web_safari",
-            ["--extractor-args", "youtube:player_client=ios,web_safari"],
+            "nocookies+android_vr",
+            [
+                "--extractor-args", "youtube:player_client=android_vr",
+            ],
         ))
 
         last_err: Optional[Exception] = None
@@ -64,8 +95,8 @@ class MediaPipeline:
             cmd = [
                 "yt-dlp",
                 "--no-playlist",
-                "--js-runtimes", "node",
                 "--remote-components", "ejs:github",
+                *js_args,
                 *extra_args,
                 *base_args,
                 url,
@@ -73,6 +104,7 @@ class MediaPipeline:
             try:
                 logger.info("Avvio yt-dlp strategia=%s...", label)
                 subprocess.run(cmd, check=True, timeout=timeout)
+                logger.info("Download riuscito con strategia=%s!", label)
                 return
             except subprocess.CalledProcessError as exc:
                 logger.warning("yt-dlp fallito con strategia=%s (exit %s), provo fallback...", label, exc.returncode)
@@ -82,7 +114,7 @@ class MediaPipeline:
             raise last_err
 
     def download_audio_and_transcribe(self, url: str, job_dir: Path) -> List[Dict]:
-        """Scarica la traccia audio (qualsiasi contenitore disponibile) e trascrive parola-per-parola."""
+        """Scarica la traccia audio (o video leggero se audio separato assente) e trascrive."""
         job_dir.mkdir(parents=True, exist_ok=True)
         for old in job_dir.glob("full_audio.*"):
             old.unlink(missing_ok=True)
@@ -90,14 +122,14 @@ class MediaPipeline:
         out_tpl = str(job_dir / "full_audio.%(ext)s")
         self._run_yt_dlp_resilient(
             [
-                "-f", "ba[ext=m4a]/ba/b",
+                "-f", "ba[ext=m4a]/ba/b[height<=480]/b",
                 "-o", out_tpl,
             ],
             url,
             timeout=240,
         )
 
-        matches = [p for p in job_dir.glob("full_audio.*") if p.suffix != ".part"]
+        matches = [p for p in job_dir.glob("full_audio.*") if p.suffix not in (".part", ".ytdl")]
         if not matches:
             raise FileNotFoundError(f"Nessun file audio scaricato in {job_dir}")
         return self.transcribe_file(matches[0])
@@ -145,7 +177,6 @@ class MediaPipeline:
         return out_mp4, dur
 
     def _detect_speaker_x_center(self, video_path: Path) -> float:
-        """Campiona 12 fotogrammi per trovare la coordinata X media del volto (0.0..1.0)."""
         cap = cv2.VideoCapture(str(video_path))
         if not cap.isOpened():
             return 0.5
@@ -175,7 +206,6 @@ class MediaPipeline:
         return float(centers[len(centers) // 2])
 
     def _convert_to_vertical_lufs(self, src: Path, dst: Path, x_ratio: float):
-        """Ritaglia 9:16 centrato sull'oratore (o mantiene 9:16 se gia verticale) e applica loudnorm -14 LUFS."""
         lufs = self.cfg.get("target_lufs", -14.0)
         tp = self.cfg.get("true_peak", -1.0)
         vf = (
@@ -216,7 +246,6 @@ class MediaPipeline:
         curro_words: List[Dict],
         output_mp4: Path,
     ) -> Path:
-        """Copia le clip temporanee in public/, genera props.json ed esegue Remotion in headless."""
         pub_dir = self.remotion_dir / "public" / "jobs"
         pub_dir.mkdir(parents=True, exist_ok=True)
 
