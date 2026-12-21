@@ -1,5 +1,5 @@
 """SocialScout autonomo a zero cookie (RSS YouTube + fallback resiliente).
-Compatibile con run_cycle.py e con lo schema SQLite in state/agent_5stellew.db.
+Compatibile con run_cycle.py e con lo schema SQLite esistente in state/agent_5stellew.db.
 """
 import logging
 import re
@@ -60,16 +60,21 @@ class SocialScout:
             )
 
     def _processed_ids(self) -> set:
-        with sqlite3.connect(self.db_path) as conn:
-            return {r[0] for r in conn.execute("SELECT video_id FROM processed_videos").fetchall()}
+        try:
+            with sqlite3.connect(self.db_path) as conn:
+                return {r[0] for r in conn.execute("SELECT video_id FROM processed_videos").fetchall()}
+        except sqlite3.OperationalError:
+            return set()
 
     def list_curro_archive(self) -> List[Dict[str, Any]]:
-        with sqlite3.connect(self.db_path) as conn:
-            conn.row_factory = sqlite3.Row
-            rows = conn.execute(
-                "SELECT clip_id, filepath, keywords, summary, duration_sec FROM curro_clips"
-            ).fetchall()
-            return [dict(r) for r in rows]
+        try:
+            with sqlite3.connect(self.db_path) as conn:
+                conn.row_factory = sqlite3.Row
+                rows = conn.execute("SELECT * FROM curro_clips").fetchall()
+                return [dict(r) for r in rows]
+        except sqlite3.OperationalError as exc:
+            logger.warning("Archivio curro_clips non leggibile (%s), continuo senza clip locali.", exc)
+            return []
 
     def _http_get(self, url: str, timeout: int = 15) -> str:
         req = urllib.request.Request(url, headers=HEADERS)
