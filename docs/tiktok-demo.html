@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Demo locale OAuth e payload dry-run per 5 Stelle W.">
+  <title>Demo TikTok — 5 Stelle W</title>
+  <style>
+    :root{font-family:system-ui,sans-serif;color:#202124;background:#f6f7f9}
+    body{max-width:900px;margin:2rem auto;padding:0 1rem;line-height:1.55}
+    header,section,.status{background:#fff;border:1px solid #dfe3e8;border-radius:12px;padding:1.25rem;margin-bottom:1rem}
+    h1,h2{line-height:1.25}label{display:block;font-weight:650;margin-top:.85rem}
+    input,select,textarea,button{box-sizing:border-box;font:inherit;width:100%;padding:.65rem;margin-top:.25rem}
+    textarea{min-height:5rem}button{width:auto;cursor:pointer;background:#15202b;color:#fff;border:0;border-radius:6px}
+    a{color:#1457a6}.links{display:flex;gap:1rem;flex-wrap:wrap}
+    .status{border-left:5px solid #d99b00}.brand{font-weight:800;letter-spacing:.04em}
+    pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f3f5;padding:1rem;border-radius:6px}
+    .note{color:#4d5560}.result{margin-top:1rem}
+  </style>
+</head>
+<body>
+  <header>
+    <p class="brand">5 STELLE W</p>
+    <h1>Demo TikTok OAuth e anteprima upload</h1>
+    <p>Dominio demo: <a href="https://giovac86.github.io/agente-5stellew/">https://giovac86.github.io/agente-5stellew/</a></p>
+    <nav class="links" aria-label="Link del progetto">
+      <a href="privacy.html">Informativa privacy</a>
+      <a href="terms.html">Termini di servizio</a>
+    </nav>
+  </header>
+
+  <main>
+    <section>
+      <h2>1. Costruisci l’URL OAuth v2</h2>
+      <p>Questa pagina costruisce un link di autorizzazione TikTok sul dispositivo. Non apre il link automaticamente, non invia dati a un server della demo e non richiede un client secret o un access token.</p>
+      <form id="oauth-form">
+        <label for="client-key">Client key</label>
+        <input id="client-key" name="client_key" autocomplete="off" required>
+
+        <label for="redirect-uri">Redirect URI registrato nell’app TikTok</label>
+        <input id="redirect-uri" name="redirect_uri" type="url" placeholder="https://example.com/callback" required>
+
+        <label for="scope">Scope</label>
+        <select id="scope" name="scope">
+          <option value="user.info.basic,video.upload">user.info.basic, video.upload (upload da completare nell’app TikTok)</option>
+          <option value="user.info.basic,video.publish">user.info.basic, video.publish (pubblicazione diretta, se approvata)</option>
+        </select>
+
+        <label for="oauth-state">State</label>
+        <input id="oauth-state" name="state" autocomplete="off" required>
+        <button id="generate-state" type="button">Genera state casuale</button>
+        <p><button type="submit">Costruisci URL OAuth</button></p>
+      </form>
+      <p id="oauth-status" class="note" role="status" aria-live="polite"></p>
+      <p id="oauth-result" class="result" hidden><a id="oauth-link" target="_blank" rel="noopener noreferrer">Apri autorizzazione TikTok</a></p>
+      <p class="note">Usa soltanto il redirect URI registrato nel Developer Portal. La demo non riceve il callback OAuth e non conserva il valore state.</p>
+    </section>
+
+    <section>
+      <h2>2. Anteprima locale del payload e dei chunk</h2>
+      <p>Seleziona un MP4 locale e una didascalia. Il browser legge soltanto nome e dimensione del file: non carica il video, non invia credenziali e non chiama API TikTok. Per una pubblicazione reale, il flusso diretto richiede consenso esplicito e i dati aggiornati da Creator Info.</p>
+      <p>Anteprima da terminale, sempre senza chiamate API: <code>python3 scripts/tiktok_dry_run.py video-demo.mp4 --scope video.upload</code></p>
+      <form id="preview-form">
+        <label for="video-file">Video MP4 di prova</label>
+        <input id="video-file" type="file" accept="video/mp4,.mp4" required>
+
+        <label for="caption">Didascalia di prova</label>
+        <textarea id="caption" maxlength="2200" placeholder="Testo dimostrativo; non verrà pubblicato"></textarea>
+
+        <label for="privacy-level">Privacy (solo anteprima)</label>
+        <select id="privacy-level">
+          <option value="SELF_ONLY">SELF_ONLY (predefinito per il test)</option>
+          <option value="PUBLIC_TO_EVERYONE">PUBLIC_TO_EVERYONE</option>
+        </select>
+        <p class="note">Valori illustrativi: per un post reale usa solo i livelli privacy restituiti dall’endpoint Creator Info per l’account autorizzato.</p>
+        <p><button type="submit">Genera anteprima dry-run</button></p>
+      </form>
+      <pre id="payload-preview" aria-live="polite">Nessun payload generato.</pre>
+    </section>
+
+    <aside class="status" aria-label="Stato demo">
+      <p class="brand">5 STELLE W</p>
+      <p><strong>SEGUI LA PAGINA</strong></p>
+      <p id="job-status" role="status" aria-live="polite">Demo pronta — nessun job reale o upload avviato.</p>
+    </aside>
+  </main>
+
+  <script>
+    const oauthForm = document.getElementById("oauth-form");
+    const oauthStatus = document.getElementById("oauth-status");
+    const oauthResult = document.getElementById("oauth-result");
+    const oauthLink = document.getElementById("oauth-link");
+    const jobStatus = document.getElementById("job-status");
+
+    document.getElementById("generate-state").addEventListener("click", () => {
+      const bytes = new Uint8Array(24);
+      crypto.getRandomValues(bytes);
+      document.getElementById("oauth-state").value =
+        btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+    });
+
+    oauthForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      oauthResult.hidden = true;
+      const clientKey = document.getElementById("client-key").value.trim();
+      const redirectValue = document.getElementById("redirect-uri").value.trim();
+      const state = document.getElementById("oauth-state").value.trim();
+
+      try {
+        const redirectUri = new URL(redirectValue);
+        if (!clientKey || !state || redirectUri.protocol !== "https:" || redirectUri.search || redirectUri.hash) {
+          throw new Error("Inserisci client key e state e usa il redirect URI HTTPS registrato, senza query o fragment.");
+        }
+        const authUrl = new URL("https://www.tiktok.com/v2/auth/authorize/");
+        authUrl.search = new URLSearchParams({
+          client_key: clientKey,
+          response_type: "code",
+          scope: document.getElementById("scope").value,
+          redirect_uri: redirectUri.toString(),
+          state,
+        }).toString();
+        oauthLink.href = authUrl.toString();
+        oauthResult.hidden = false;
+        oauthStatus.textContent = "URL OAuth pronto. La demo non ha aperto il link né ricevuto un callback.";
+      } catch (error) {
+        oauthStatus.textContent = error instanceof Error ? error.message : "Controlla i campi inseriti.";
+      }
+    });
+
+    document.getElementById("preview-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const file = document.getElementById("video-file").files[0];
+      if (!file || !file.name.toLowerCase().endsWith(".mp4") || file.size === 0) {
+        jobStatus.textContent = "Seleziona un file MP4 non vuoto per creare l’anteprima.";
+        return;
+      }
+
+      const chunkSize = Math.min(10 * 1024 * 1024, file.size);
+      const totalChunks = Math.floor(file.size / chunkSize);
+      if (totalChunks > 1000) {
+        jobStatus.textContent = "File oltre il limite dimostrativo di 1.000 chunk.";
+        return;
+      }
+      const scope = document.getElementById("scope").value;
+      const directPublish = scope.includes("video.publish");
+      const payload = {
+        dry_run: true,
+        network_requests_made: 0,
+        credentials_included: false,
+        file: { name: file.name, size_bytes: file.size, mime_type: file.type || "video/mp4" },
+        endpoint_preview: directPublish
+          ? "POST https://open.tiktokapis.com/v2/post/publish/video/init/"
+          : "POST https://open.tiktokapis.com/v2/post/publish/inbox/video/init/",
+        payload_preview: {
+          ...(directPublish ? {
+            post_info: {
+              title: document.getElementById("caption").value,
+              privacy_level: document.getElementById("privacy-level").value,
+              brand_content_toggle: false,
+              brand_organic_toggle: false,
+            },
+          } : {}),
+          source_info: {
+            source: "FILE_UPLOAD",
+            video_size: file.size,
+            chunk_size: chunkSize,
+            total_chunk_count: totalChunks,
+          },
+        },
+        chunks_preview: Array.from({ length: totalChunks }, (_, index) => {
+          const offset = index * chunkSize;
+          return {
+            index: index + 1,
+            offset_bytes: offset,
+            size_bytes: index === totalChunks - 1 ? file.size - offset : chunkSize,
+          };
+        }),
+      };
+      document.getElementById("payload-preview").textContent = JSON.stringify(payload, null, 2);
+      jobStatus.textContent = "Anteprima completata (dry-run) — nessuna richiesta API o pubblicazione eseguita.";
+    });
+  </script>
+</body>
+</html>
