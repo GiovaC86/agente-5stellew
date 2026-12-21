@@ -11,7 +11,7 @@ Questi termini descrivono l’uso del progetto software **5 Stelle W**, che auto
 
 Il progetto viene eseguito tramite GitHub Actions. Può leggere feed RSS e URL pubblici, scaricare e trascrivere video selezionati, creare montaggi e didascalie, mantenere uno storico tecnico e inviare i contenuti ai servizi collegati.
 
-Nella configurazione attuale Facebook e YouTube possono ricevere pubblicazioni quando sono configurate le credenziali necessarie; Instagram dipende anche dalla disponibilità di un URL video pubblico; Telegram può ricevere i file e i testi generati. Il codice genera anche didascalie per TikTok, ma non effettua attualmente la pubblicazione diretta su TikTok: il materiale può essere condiviso manualmente. Eventuali funzioni TikTok future dipenderanno dall’approvazione, dalle autorizzazioni e dalle API disponibili.
+Facebook e YouTube possono ricevere pubblicazioni quando sono configurate le credenziali necessarie; Instagram dipende anche dalla disponibilità di un URL video pubblico; Telegram può ricevere i file e i testi generati. Il client TikTok Content Posting API è opzionale: la modalità predefinita `draft` invia il video alla inbox TikTok, mentre `publish` avvia il post diretto solo se configurato esplicitamente e se app, account e autorizzazioni lo consentono. L’operatore deve configurare e proteggere le credenziali richieste e verificare le impostazioni di privacy prima di abilitare l’invio.
 
 ## 2. Uso autorizzato e account
 

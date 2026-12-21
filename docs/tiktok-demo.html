@@ -23,6 +23,8 @@
     <p class="brand">5 STELLE W</p>
     <h1>Demo TikTok OAuth e anteprima upload</h1>
     <p>Dominio demo: <a href="https://giovac86.github.io/agente-5stellew/">https://giovac86.github.io/agente-5stellew/</a></p>
+    <p>Il workflow produce automaticamente il montaggio e il rendering Remotion in formato 9:16, salvando l’MP4 in <code>data/outputs/</code>; non è un montaggio manuale. Questa pagina serve solo a verificare OAuth e a mostrare una preview dry-run del payload e dei chunk: non carica né pubblica il video.</p>
+    <p>Nel workflow, l’invio reale è opzionale: richiede i repository secrets <code>TIKTOK_CLIENT_KEY</code>, <code>TIKTOK_CLIENT_SECRET</code>, <code>TIKTOK_REFRESH_TOKEN</code> e <code>TIKTOK_REFRESH_TOKEN_STORE_TOKEN</code>. La modalità predefinita è <code>draft</code> (l’utente completa la pubblicazione nell’app TikTok); <code>publish</code> usa il post diretto solo se richiesto esplicitamente e richiede le autorizzazioni e l’audit TikTok. Le variabili Actions <code>TIKTOK_PUBLISH_MODE</code> e <code>TIKTOK_PRIVACY_LEVEL</code> controllano modalità e privacy (predefinita <code>SELF_ONLY</code>). Il token di rotazione deve poter aggiornare gli Actions secrets GitHub. Questa pagina e la CLI restano solo strumenti di preview dry-run.</p>
     <nav class="links" aria-label="Link del progetto">
       <a href="privacy.html">Informativa privacy</a>
       <a href="terms.html">Termini di servizio</a>
@@ -58,7 +60,7 @@
 
     <section>
       <h2>2. Anteprima locale del payload e dei chunk</h2>
-      <p>Seleziona un MP4 locale e una didascalia. Il browser legge soltanto nome e dimensione del file: non carica il video, non invia credenziali e non chiama API TikTok. Per una pubblicazione reale, il flusso diretto richiede consenso esplicito e i dati aggiornati da Creator Info.</p>
+      <p>Seleziona l’MP4 9:16 prodotto automaticamente dalla pipeline e una didascalia. Il browser legge soltanto nome e dimensione del file: non carica il video, non invia credenziali e non chiama API TikTok. Per una pubblicazione reale, il flusso diretto richiede consenso esplicito e i dati aggiornati da Creator Info.</p>
       <p>Anteprima da terminale, sempre senza chiamate API: <code>python3 scripts/tiktok_dry_run.py video-demo.mp4 --scope video.upload</code></p>
       <form id="preview-form">
         <label for="video-file">Video MP4 di prova</label>

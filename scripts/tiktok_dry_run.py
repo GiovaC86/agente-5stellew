@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print a local TikTok Content Posting payload and chunk-plan preview; never calls APIs."""
+"""Preview the pipeline-rendered 9:16 MP4 upload; this CLI never mounts or calls APIs."""
 
 import argparse
 import json
@@ -86,7 +86,10 @@ def build_preview(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Genera una preview locale dell'upload TikTok senza chiamare API."
+        description=(
+            "Mostra payload e chunk dell'MP4 9:16 generato dalla pipeline; "
+            "non monta video e non chiama API TikTok."
+        )
     )
     parser.add_argument("video", type=Path, help="Percorso a un MP4 locale")
     parser.add_argument(

@@ -20,7 +20,7 @@
 
     <h2>1. Servizio</h2>
     <p>Il progetto viene eseguito tramite GitHub Actions. Può leggere feed RSS e URL pubblici, scaricare e trascrivere video selezionati, creare montaggi e didascalie, mantenere uno storico tecnico e inviare i contenuti ai servizi collegati.</p>
-    <p>Nella configurazione attuale Facebook e YouTube possono ricevere pubblicazioni se sono configurate le credenziali; Instagram dipende anche dalla disponibilità di un URL video pubblico; Telegram può ricevere file e testi generati. Il codice genera didascalie per TikTok ma attualmente non pubblica direttamente su TikTok: il materiale può essere condiviso manualmente. Eventuali funzioni TikTok future dipenderanno da approvazione, autorizzazioni e API disponibili.</p>
+    <p>Facebook e YouTube possono ricevere pubblicazioni se sono configurate le credenziali; Instagram dipende anche dalla disponibilità di un URL video pubblico; Telegram può ricevere file e testi generati. Il client TikTok Content Posting API è opzionale: la modalità predefinita <code>draft</code> invia il video alla inbox TikTok, mentre <code>publish</code> avvia il post diretto solo se configurato esplicitamente e se app, account e autorizzazioni lo consentono. L’operatore deve proteggere le credenziali e verificare le impostazioni di privacy prima di abilitare l’invio.</p>
 
     <h2>2. Uso autorizzato e account</h2>
     <p>L’operatore deve usare il progetto solo con account che controlla o per i quali dispone di autorizzazione. È responsabile della configurazione, della protezione delle credenziali e del rispetto delle condizioni d’uso delle piattaforme. Non inserire credenziali o dati personali nei file pubblici del repository.</p>

@@ -15,6 +15,8 @@ import urllib.request
 from pathlib import Path
 from typing import Dict
 
+from src.agent.tiktok_publisher import TikTokContentPostingClient
+
 logger = logging.getLogger("5stellew.free_pub")
 
 
@@ -74,6 +76,46 @@ class DirectFreeMultiPublisher:
                 results["telegram_package"] = "OK"
             except Exception as exc:
                 results["telegram_package"] = f"ERR: {exc}"
+
+        # TikTok runs last so its API or token-rotation errors cannot block Facebook or Telegram.
+        tiktok_values = (
+            os.environ.get("TIKTOK_CLIENT_KEY", "").strip(),
+            os.environ.get("TIKTOK_CLIENT_SECRET", "").strip(),
+            os.environ.get("TIKTOK_REFRESH_TOKEN", "").strip(),
+        )
+        if not all(tiktok_values):
+            logger.info("TikTok saltato: credenziali non configurate.")
+            results["tiktok"] = "SKIPPED_NOT_CONFIGURED"
+        else:
+            rotation_token = os.environ.get("TIKTOK_REFRESH_TOKEN_STORE_TOKEN", "").strip()
+            repository = os.environ.get("GITHUB_REPOSITORY", "").strip()
+            if not rotation_token or not repository:
+                logger.warning(
+                    "TikTok saltato: serve TIKTOK_REFRESH_TOKEN_STORE_TOKEN con permesso "
+                    "Actions secrets: write per salvare la rotazione OAuth."
+                )
+                results["tiktok"] = "SKIPPED_REFRESH_TOKEN_STORE_NOT_CONFIGURED"
+            else:
+                try:
+                    tiktok_client = TikTokContentPostingClient(
+                        *tiktok_values,
+                        secret_store_token=rotation_token,
+                        repository=repository,
+                    )
+                    results["tiktok"] = tiktok_client.publish_video(
+                        video_path,
+                        captions.get("tiktok", ""),
+                        mode=os.environ.get("TIKTOK_PUBLISH_MODE", "draft").strip().lower() or "draft",
+                        privacy_level=os.environ.get("TIKTOK_PRIVACY_LEVEL", "SELF_ONLY").strip()
+                        or "SELF_ONLY",
+                    )
+                except Exception as exc:
+                    logger.warning(
+                        "Pubblicazione TikTok non riuscita (non bloccante): %s: %s",
+                        type(exc).__name__,
+                        exc,
+                    )
+                    results["tiktok"] = f"ERR: {type(exc).__name__}: {exc}"
 
         return results
 

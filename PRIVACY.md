@@ -16,7 +16,7 @@ Il titolare del trattamento è **[DA COMPILARE: titolare/contatto email]**. Per 
 
 Il workflow eseguito tramite GitHub Actions può leggere feed RSS e URL di video pubblici, scaricare contenuti selezionati, trascriverne l’audio, generare un piano di montaggio e didascalie, produrre un video 9:16 e inviarlo ai servizi configurati.
 
-Nella configurazione attuale il codice può pubblicare su Facebook e YouTube quando sono configurate le relative credenziali; l’invio a Instagram dipende anche dalla disponibilità di un URL video accessibile. Il pacchetto video e i testi vengono inviati a Telegram se il bot è configurato. Le didascalie per TikTok possono essere generate, ma la pubblicazione diretta su TikTok non è attiva nella configurazione descritta dal repository: il materiale può essere condiviso manualmente da Telegram. Un’eventuale integrazione TikTok futura opererà solo dopo configurazione e autorizzazione dell’account.
+Il codice può pubblicare su Facebook e YouTube quando sono configurate le relative credenziali; l’invio a Instagram dipende anche dalla disponibilità di un URL video accessibile. Il pacchetto video e i testi vengono inviati a Telegram se il bot è configurato. Il client TikTok Content Posting API è opzionale e non effettua chiamate senza le credenziali e il token GitHub per la rotazione del refresh token. La modalità predefinita è `draft`, che invia il video alla inbox TikTok per il completamento da parte dell’utente; la modalità `publish` richiede configurazione esplicita, autorizzazioni e audit TikTok. La privacy del post dipende dall’impostazione configurata e dalle opzioni consentite dall’account.
 
 ## 3. Dati trattati e finalità
 
@@ -42,7 +42,7 @@ In base alla configurazione, i dati strettamente necessari possono essere tratta
 - GitHub, per repository, esecuzione dei workflow, conservazione dello storico e hosting GitHub Pages;
 - il fornitore AI configurato, per la generazione editoriale;
 - YouTube e altri servizi dai quali provengono feed o video pubblici;
-- Meta (Facebook e Instagram), Google/YouTube, Telegram e, solo se successivamente integrato e autorizzato, TikTok, per le funzioni di distribuzione.
+- Meta (Facebook e Instagram), Google/YouTube, Telegram e TikTok se la funzione di pubblicazione è configurata e autorizzata.
 
 Questi servizi operano secondo le proprie condizioni e informative. Il trattamento può comportare trasferimenti verso paesi diversi da quello dell’interessato, secondo le modalità e le garanzie dichiarate dai rispettivi fornitori.
 
