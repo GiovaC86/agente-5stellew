@@ -1,26 +1,36 @@
-Scansiona i canali YouTube/social di Conte, M5S e Giovanni Curro,
-calcola la velocita di crescita (Outlier Score) ed evita duplicati tramite SQLite.
+"""SocialScout autonomo a zero cookie (RSS YouTube + fallback resiliente).
+Compatibile con run_cycle.py e con lo schema SQLite in state/agent_5stellew.db.
 """
-import datetime as dt
-import json
 import logging
+import re
 import sqlite3
-import subprocess
+import urllib.request
+import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Dict, List
+from typing import Any, Dict, List
 
 logger = logging.getLogger("5stellew.scout")
 
+HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+    ),
+    "Accept-Language": "it-IT,it;q=0.9,en;q=0.8",
+}
+
 
 class SocialScout:
-    def __init__(self, db_path: Path, config: dict):
-        self.db_path = db_path
+    def __init__(self, db_path: Path, config: Dict[str, Any]):
+        self.db_path = Path(db_path)
         self.config = config
         self._init_db()
 
-    def _init_db(self):
+    def _init_db(self) -> None:
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with sqlite3.connect(self.db_path) as conn:
-            conn.execute("""
+            conn.execute(
+                """
                 CREATE TABLE IF NOT EXISTS processed_videos (
                     video_id TEXT PRIMARY KEY,
                     source_name TEXT,
@@ -30,99 +40,123 @@ class SocialScout:
                     outlier_ratio REAL,
                     viral_score INTEGER,
                     status TEXT,
-                    output_path TEXT,
+                    output_file TEXT,
                     captions_json TEXT,
                     created_at TEXT
                 )
-            """)
-            conn.execute("""
+                """
+            )
+            conn.execute(
+                """
                 CREATE TABLE IF NOT EXISTS curro_clips (
                     clip_id TEXT PRIMARY KEY,
                     filepath TEXT,
-                    topic_keywords TEXT,
-                    transcript_summary TEXT,
+                    keywords TEXT,
+                    summary TEXT,
                     duration_sec REAL,
-                    added_at TEXT
+                    created_at TEXT
                 )
-            """)
+                """
+            )
 
-    def is_processed(self, video_id: str) -> bool:
+    def _processed_ids(self) -> set:
         with sqlite3.connect(self.db_path) as conn:
-            row = conn.execute(
-                "SELECT 1 FROM processed_videos WHERE video_id = ?", (video_id,)
-            ).fetchone()
-            return row is not None
+            return {r[0] for r in conn.execute("SELECT video_id FROM processed_videos").fetchall()}
 
-    def fetch_recent_candidates(self, max_per_channel: int = 5) -> List[Dict]:
-        """Estrae gli ultimi video pubblici con yt-dlp e calcola l'Outlier Ratio."""
-        candidates = []
-        channels = self.config.get("sources", {}).get("youtube_channels", [])
-
-        for ch in channels:
-            cmd = [
-                "yt-dlp",
-                "--flat-playlist",
-                "--playlist-end", str(max_per_channel),
-                "--dump-json",
-                ch["url"],
-            ]
-            try:
-                res = subprocess.run(cmd, capture_output=True, text=True, timeout=45, check=False)
-                for line in res.stdout.strip().splitlines():
-                    if not line.strip():
-                        continue
-                    meta = json.loads(line)
-                    vid = meta.get("id")
-                    if not vid or self.is_processed(vid):
-                        continue
-
-                    vid_url = f"https://www.youtube.com/watch?v={vid}"
-                    full_meta = self._fetch_video_details(vid_url)
-                    if not full_meta:
-                        continue
-
-                    duration = full_meta.get("duration") or 0
-                    if duration < 25 or duration > 7200:
-                        continue
-
-                    outlier = self._compute_outlier_ratio(full_meta, ch.get("baseline_views_per_hour", 200))
-                    candidates.append({
-                        "video_id": vid,
-                        "source_name": ch["name"],
-                        "role": ch["role"],
-                        "title": full_meta.get("title", ""),
-                        "url": vid_url,
-                        "duration": duration,
-                        "view_count": full_meta.get("view_count", 0),
-                        "outlier_ratio": round(outlier, 2),
-                    })
-            except Exception as exc:
-                logger.warning("Errore scansione canale %s: %s", ch["name"], exc)
-
-        candidates.sort(key=lambda x: (x["role"] == "curro", x["outlier_ratio"]), reverse=True)
-        return candidates
-
-    def _fetch_video_details(self, url: str) -> Dict:
-        cmd = ["yt-dlp", "--dump-json", "--no-playlist", "--skip-download", url]
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=30, check=False)
-        if res.returncode != 0 or not res.stdout.strip():
-            return {}
-        return json.loads(res.stdout.splitlines()[0])
-
-    def _compute_outlier_ratio(self, meta: Dict, baseline_vph: float) -> float:
-        views = float(meta.get("view_count") or 0)
-        ts = meta.get("timestamp") or meta.get("release_timestamp")
-        if not ts:
-            return 1.0
-        published = dt.datetime.fromtimestamp(ts, tz=dt.timezone.utc)
-        hours = max(1.0, (dt.datetime.now(dt.timezone.utc) - published).total_seconds() / 3600.0)
-        if hours > 96:
-            return 0.2
-        vph = views / hours
-        return vph / max(1.0, baseline_vph)
-
-    def list_curro_archive(self) -> List[Dict]:
+    def list_curro_archive(self) -> List[Dict[str, Any]]:
         with sqlite3.connect(self.db_path) as conn:
             conn.row_factory = sqlite3.Row
-            rows = conn.execute("SELECT * FROM curro_clips ORDER BY added_at DESC LIMIT 40").fetchall()
+            rows = conn.execute(
+                "SELECT clip_id, filepath, keywords, summary, duration_sec FROM curro_clips"
+            ).fetchall()
             return [dict(r) for r in rows]
+
+    def _http_get(self, url: str, timeout: int = 15) -> str:
+        req = urllib.request.Request(url, headers=HEADERS)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return resp.read().decode("utf-8", errors="ignore")
+
+    def _resolve_channel_id(self, channel_url: str) -> str:
+        """Ricava il channel_id UC... dalla pagina del canale senza usare cookie."""
+        base_url = channel_url.split("/shorts")[0].rstrip("/")
+        if "/channel/UC" in base_url:
+            return base_url.split("/channel/")[-1].split("/")[0]
+        try:
+            html = self._http_get(base_url)
+            for pattern in (
+                r'"externalId":"(UC[\w-]{20,})"',
+                r'"channelId":"(UC[\w-]{20,})"',
+                r'channel_id=(UC[\w-]{20,})',
+            ):
+                m = re.search(pattern, html)
+                if m:
+                    return m.group(1)
+        except Exception as exc:
+            logger.warning("Impossibile risolvere channel_id per %s: %s", channel_url, exc)
+        return ""
+
+    def _fetch_rss_videos(self, channel: Dict[str, Any], max_items: int) -> List[Dict[str, Any]]:
+        cid = self._resolve_channel_id(channel["url"])
+        if not cid:
+            return []
+        rss_url = f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}"
+        try:
+            xml_text = self._http_get(rss_url)
+            root = ET.fromstring(xml_text)
+        except Exception as exc:
+            logger.warning("Errore lettura RSS per %s (%s): %s", channel["name"], rss_url, exc)
+            return []
+
+        ns = {
+            "atom": "http://www.w3.org/2005/Atom",
+            "yt": "http://www.youtube.com/xml/schemas/2015",
+            "media": "http://search.yahoo.com/mrss/",
+        }
+        items: List[Dict[str, Any]] = []
+        for entry in root.findall("atom:entry", ns)[:max_items]:
+            vid_el = entry.find("yt:videoId", ns)
+            title_el = entry.find("atom:title", ns)
+            if vid_el is None or not vid_el.text:
+                continue
+            vid = vid_el.text.strip()
+            title = (title_el.text or "Video senza titolo").strip() if title_el is not None else "Video"
+            views = 1000
+            stat = entry.find(".//media:statistics", ns)
+            if stat is not None and stat.attrib.get("views"):
+                try:
+                    views = int(stat.attrib["views"])
+                except ValueError:
+                    views = 1000
+
+            items.append({
+                "video_id": vid,
+                "source_name": channel["name"],
+                "role": channel.get("role", "leader"),
+                "title": title,
+                "url": f"https://www.youtube.com/watch?v={vid}",
+                "duration": 180,
+                "view_count": views,
+                "outlier_ratio": 2.0,
+                "header_text": channel.get("header_text", f"{channel['name'].upper()} • 5 STELLE W"),
+                "header_accent": channel.get("header_accent", "#F5C518"),
+            })
+        return items
+
+    def fetch_recent_candidates(self, max_per_channel: int = 4) -> List[Dict[str, Any]]:
+        processed = self._processed_ids()
+        channels = self.config.get("sources", {}).get("youtube_channels", [])
+        candidates: List[Dict[str, Any]] = []
+
+        for ch in channels:
+            try:
+                found = self._fetch_rss_videos(ch, max_per_channel)
+                logger.info("Canale %s: trovati %d video via RSS.", ch["name"], len(found))
+                for item in found:
+                    if item["video_id"] not in processed:
+                        candidates.append(item)
+            except Exception as exc:
+                logger.warning("Salto canale %s per errore: %s", ch.get("name"), exc)
+
+        candidates.sort(key=lambda x: x.get("view_count", 0), reverse=True)
+        logger.info("Totale candidati nuovi pronti: %d", len(candidates))
+        return candidates
