@@ -2,8 +2,8 @@
   "name": "five-stars-w-remotion-kit",
   "private": true,
   "scripts": {
-    "studio": "remotion studio src/index.ts",
-    "render": "remotion render src/index.ts"
+    "studio": "remotion studio src/index.tsx",
+    "render": "remotion render src/index.tsx"
   },
   "dependencies": {
     "@fontsource/montserrat": "^5.1.0",

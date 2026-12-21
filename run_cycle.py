@@ -15,7 +15,7 @@ import yaml
 
 from src.agent.brain import EditorialBrain
 from src.agent.direct_free_publishers import DirectFreeMultiPublisher
-from src.agent.media_pipeline import MediaPipeline
+from src.agent.media_pipeline import MediaDownloadError, MediaPipeline
 from src.agent.scout import SocialScout
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(name)s] %(levelname)s: %(message)s")
@@ -66,47 +66,18 @@ def export_web_dashboard_json():
     HISTORY_JSON.write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def main():
-    CONFIG["video_engine"]["remotion_dir"] = str(ROOT / "remotion-kit")
-    scout = SocialScout(DB_PATH, CONFIG)
-    brain = EditorialBrain(ROOT / "src/agent/rules_5stellew.json", CONFIG)
-    media = MediaPipeline(ROOT / "data/jobs", CONFIG)
-    publisher = DirectFreeMultiPublisher(CONFIG)
-
-    sync_curro_folder_to_db(scout, media)
-    curro_archive = scout.list_curro_archive()
-
-    force_url = os.environ.get("FORCE_VIDEO_URL", "").strip()
-    if force_url:
-        vid = force_url.split("v=")[-1].split("&")[0].split("/")[-1][:16]
-        candidates = [{
-            "video_id": vid,
-            "source_name": os.environ.get("FORCE_SPEAKER", "MoVimento 5 Stelle"),
-            "role": "leader",
-            "title": "Intervento selezionato manualmente da Web",
-            "url": force_url,
-            "duration": 600,
-            "view_count": 1000,
-            "outlier_ratio": 3.0,
-        }]
-    else:
-        candidates = scout.fetch_recent_candidates(max_per_channel=4)
-
-    if not candidates:
-        logger.info("Nessun nuovo video candidato da elaborare in questo turno.")
-        export_web_dashboard_json()
-        return
-
-    # Elabora il miglior candidato del ciclo (mantiene i tempi di esecuzione rapidi e dentro il free tier)
-    cand = candidates[0]
+def process_candidate(cand, brain, media, publisher, curro_archive, force_url):
     vid = cand["video_id"]
     job_dir = ROOT / "data" / "jobs" / vid
-    logger.info("Elaborazione miglior candidato: %s (%s - outlier %sx)", cand["title"], cand["source_name"], cand["outlier_ratio"])
+    logger.info(
+        "Elaborazione candidato: %s (%s - outlier %sx)",
+        cand["title"], cand["source_name"], cand["outlier_ratio"],
+    )
 
     words = media.download_audio_and_transcribe(cand["url"], job_dir)
     if len(words) < 25:
-        logger.warning("Audio troppo breve per %s, salto.", vid)
-        return
+        logger.warning("Audio troppo breve per %s, provo il candidato successivo.", vid)
+        return False
 
     plan = brain.select_viral_cut(cand, words, curro_archive)
     score = int(plan.get("viral_score", 0))
@@ -124,7 +95,7 @@ def main():
                  dt.datetime.now().isoformat(timespec="seconds")),
             )
         export_web_dashboard_json()
-        return
+        return True
 
     primary_mp4, primary_dur = media.download_and_crop_vertical(
         cand["url"], float(plan["start_sec"]), float(plan["end_sec"]), job_dir / "primary_9x16.mp4"
@@ -157,6 +128,56 @@ def main():
         )
     export_web_dashboard_json()
     logger.info("Ciclo completato con successo: %s -> %s", out_file.name, pub_results)
+    return True
+
+
+def process_candidates(candidates, brain, media, publisher, curro_archive, force_url):
+    for cand in candidates:
+        try:
+            if process_candidate(cand, brain, media, publisher, curro_archive, force_url):
+                return
+        except MediaDownloadError as exc:
+            logger.warning(
+                "Download non riuscito per %s (%s): %s. Passo al candidato successivo.",
+                cand["video_id"], cand["title"], exc,
+            )
+    else:
+        logger.error("Nessun candidato scaricabile in questo turno.")
+        export_web_dashboard_json()
+
+
+def main():
+    CONFIG["video_engine"]["remotion_dir"] = str(ROOT / "remotion-kit")
+    scout = SocialScout(DB_PATH, CONFIG)
+    brain = EditorialBrain(ROOT / "src/agent/rules_5stellew.json", CONFIG)
+    media = MediaPipeline(ROOT / "data/jobs", CONFIG)
+    publisher = DirectFreeMultiPublisher(CONFIG)
+
+    sync_curro_folder_to_db(scout, media)
+    curro_archive = scout.list_curro_archive()
+
+    force_url = os.environ.get("FORCE_VIDEO_URL", "").strip()
+    if force_url:
+        vid = force_url.split("v=")[-1].split("&")[0].split("/")[-1][:16]
+        candidates = [{
+            "video_id": vid,
+            "source_name": os.environ.get("FORCE_SPEAKER", "MoVimento 5 Stelle"),
+            "role": "leader",
+            "title": "Intervento selezionato manualmente da Web",
+            "url": force_url,
+            "duration": 600,
+            "view_count": 1000,
+            "outlier_ratio": 3.0,
+        }]
+    else:
+        candidates = scout.fetch_recent_candidates(max_per_channel=4)
+
+    if not candidates:
+        logger.info("Nessun nuovo video candidato da elaborare in questo turno.")
+        export_web_dashboard_json()
+        return
+
+    process_candidates(candidates, brain, media, publisher, curro_archive, force_url)
 
 
 if __name__ == "__main__":
