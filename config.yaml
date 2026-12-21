@@ -4,28 +4,34 @@ app:
   timezone: "Europe/Rome"
   scan_interval_minutes: 90
   autopilot_publish: true          # true = pubblica da solo se score >= min_autopilot_score; false = attende 1-click su Web/Telegram
-  min_autopilot_score: 82          # Soglia qualita (0-100) per pubblicazione 100% autonoma
+  min_autopilot_score: 75          # Abbassata da 82 a 75 per evitare scarti eccessivi in autonomia
   daily_max_posts: 3               # Evita spam algoritmico
   publish_windows: ["08:30", "13:15", "19:30"]
 
 sources:
-  # Canali YouTube / Feed pubblici monitorati via RSS + yt-dlp (zero chiavi API richieste per lo scouting)
+  # Canali YouTube / Feed pubblici monitorati via RSS (zero chiavi API e zero cookie per lo scouting)
   youtube_channels:
     - name: "Giuseppe Conte"
-      url: "https://www.youtube.com/@GiuseppeConteIT/videos"
+      url: "https://www.youtube.com/@GiuseppeConteIT/shorts"
       role: "leader"
       baseline_views_per_hour: 450
+      header_text: "GIUSEPPE CONTE • 5 STELLE W"
+      header_accent: "#F5C518"
     - name: "MoVimento 5 Stelle"
-      url: "https://www.youtube.com/@MoVimento-5-stelle/videos"
+      url: "https://www.youtube.com/@MoVimento-5-stelle/shorts"
       role: "partito"
       baseline_views_per_hour: 250
+      header_text: "MOVIMENTO 5 STELLE • 5 STELLE W"
+      header_accent: "#F5C518"
     - name: "Giovanni Curro"
       url: "https://www.youtube.com/@Giovanni_Curro/shorts"
       role: "curro"
       baseline_views_per_hour: 80
+      header_text: "GIOVANNI CURRÒ • 5 STELLE W"
+      header_accent: "#FFD54F"
 
-  # Cartella cloud/sync dove depositare anche i reel esportati da curro-os/montatore
-  curro_local_archive_dir: "/app/data/curro_archive"
+  # Percorso relativo compatibile con GitHub Actions (non /app/...)
+  curro_local_archive_dir: "data/curro_archive"
 
 ai_brain:
   # ZERO TOKEN CLAUDE PRO: usa Gemini 2.5 Flash API (free tier / ~2 EUR mese) o DeepSeek / OpenAI-compatible
@@ -38,18 +44,15 @@ video_engine:
   whisper_language: "it"
   target_lufs: -14.0
   true_peak: -1.0
-  remotion_dir: "/app/remotion-kit"
+  remotion_dir: "remotion-kit"
   composition_single: "FiveStarsWSingle"
   composition_combo: "FiveStarsWCombo"
+  show_channel_header: true
 
 distribution:
-  # Pubblicazione multi-social unificata via Postiz API (self-hosted nello stesso Docker Compose) + Meta Graph API diretta per 5 Stelle W
-  use_postiz: true
+  # Su GitHub Actions Postiz (Docker locale) non esiste: disattivato per usare Meta Graph API diretta
+  use_postiz: false
   postiz_api_url: "http://postiz:3000/api/public/v1"
   platforms:
     - "facebook"     # Pagina: https://www.facebook.com/5stellew
-    - "instagram"    # Profilo IG collegato 5 Stelle W
-    - "tiktok"       # Profilo TikTok 5 Stelle W
-    - "youtube"      # Canale YouTube Shorts 5 Stelle W
-    - "x"            # Profilo X 5 Stelle W
   telegram_notifications: true
