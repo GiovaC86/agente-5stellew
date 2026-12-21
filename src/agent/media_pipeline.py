@@ -9,6 +9,7 @@ from typing import Dict, List, Tuple
 import cv2
 
 logger = logging.getLogger("5stellew.media")
+YOUTUBE_COOKIES_PATH = Path("/tmp/cookies.txt")
 
 
 class MediaDownloadError(RuntimeError):
@@ -30,11 +31,16 @@ class MediaPipeline:
         return self._whisper
 
     def _run_yt_dlp_resilient(self, base_args: List[str], url: str, timeout: int = 240) -> bool:
-        """Retry the standard yt-dlp invocation without alternate clients or mirrors."""
+        """Retry yt-dlp with the configured Netscape cookies on every attempt."""
+        cookie_args = []
+        if YOUTUBE_COOKIES_PATH.is_file() and YOUTUBE_COOKIES_PATH.stat().st_size > 0:
+            cookie_args = ["--cookies", str(YOUTUBE_COOKIES_PATH)]
+
         for attempt in range(1, 3):
             cmd = [
                 "yt-dlp",
                 "--no-playlist",
+                *cookie_args,
                 *base_args,
                 url,
             ]

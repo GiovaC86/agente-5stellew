@@ -52,6 +52,39 @@ jobs:
           yt-dlp --version
           cd remotion-kit && npm install --no-audit --no-fund
 
+      - name: Decodifica e valida cookie YouTube
+        env:
+          YT_COOKIES_B64: ${{ secrets.YT_COOKIES_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "$YT_COOKIES_B64" ]; then
+            echo "::error::Secret YT_COOKIES_B64 vuoto o non configurato"
+            exit 1
+          fi
+          printf '%s' "$YT_COOKIES_B64" | base64 --decode > /tmp/cookies.txt
+          if [ ! -s /tmp/cookies.txt ]; then
+            echo "::error::La decodifica dei cookie YouTube ha prodotto un file vuoto"
+            exit 1
+          fi
+          if ! head -n 1 /tmp/cookies.txt | grep -Eq '^# (Netscape|HTTP) Cookie File'; then
+            echo "::error::Il file cookie non ha un header Netscape riconosciuto"
+            exit 1
+          fi
+          if ! awk '
+            BEGIN { FS = "\t"; valid = 0; invalid = 0 }
+            /^#/ && $0 !~ /^#HttpOnly_/ { next }
+            NF == 0 { next }
+            NF != 7 || $1 == "" || ($2 != "TRUE" && $2 != "FALSE") ||
+              $3 !~ /^\// || ($4 != "TRUE" && $4 != "FALSE") ||
+              $5 !~ /^[0-9]+$/ || $6 == "" { invalid = 1; next }
+            { valid++ }
+            END { if (invalid || !valid) exit 1; print valid }
+          ' /tmp/cookies.txt > /tmp/youtube-cookie-count.txt; then
+            echo "::error::Il file cookie Netscape è malformato o non contiene cookie"
+            exit 1
+          fi
+          echo "Cookie YouTube Netscape validati ($(cat /tmp/youtube-cookie-count.txt) righe); contenuto non registrato."
+
       - name: Esegui Ciclo Autonomo (Radar -> Taglio -> Remotion -> Pubblicazione Multi-Social)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -78,6 +111,10 @@ jobs:
           path: data/outputs/*.mp4
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Pulisci cookie temporanei
+        if: always()
+        run: rm -f /tmp/cookies.txt /tmp/youtube-cookie-count.txt
 
       - name: Aggiorna storico SQLite e Dashboard Web (state/)
         run: |

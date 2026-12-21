@@ -15,7 +15,7 @@ import yaml
 
 from src.agent.brain import EditorialBrain
 from src.agent.direct_free_publishers import DirectFreeMultiPublisher
-from src.agent.media_pipeline import MediaDownloadError, MediaPipeline
+from src.agent.media_pipeline import MediaPipeline
 from src.agent.scout import SocialScout
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(name)s] %(levelname)s: %(message)s")
@@ -132,16 +132,19 @@ def process_candidate(cand, brain, media, publisher, curro_archive, force_url):
 
 
 def process_candidates(candidates, brain, media, publisher, curro_archive, force_url):
+    succeeded = False
     for cand in candidates:
         try:
             if process_candidate(cand, brain, media, publisher, curro_archive, force_url):
-                return
-        except MediaDownloadError as exc:
+                succeeded = True
+                break
+        except Exception as exc:
             logger.warning(
-                "Download non riuscito per %s (%s): %s. Passo al candidato successivo.",
-                cand["video_id"], cand["title"], exc,
+                "Candidato %s (%s) saltato per %s: %s",
+                cand["video_id"], cand["title"], type(exc).__name__, exc,
+                exc_info=True,
             )
-    else:
+    if not succeeded:
         logger.error("Nessun candidato scaricabile in questo turno.")
         export_web_dashboard_json()
 
