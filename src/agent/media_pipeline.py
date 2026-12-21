@@ -1,5 +1,5 @@
 """Modulo 3: Pipeline Audio/Video Autonoma (faster-whisper + Face Crop 9:16 + Remotion).
-1. Scarica solo l'audio leggero per trascrivere l'intero video a costo zero (con fallback client YouTube zero-cookie).
+1. Scarica solo l'audio leggero per trascrivere l'intero video (con Node.js EJS solver per YouTube).
 2. Scarica chirurgicamente in 1080p SOLO la finestra [start_sec, end_sec].
 3. Rileva la posizione orizzontale del volto (OpenCV/Haar) e ritaglia in 9:16 (1080x1920).
 4. Normalizza l'audio a -14 LUFS (standard montatore curro-os).
@@ -10,19 +10,11 @@ import logging
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import cv2
 
 logger = logging.getLogger("5stellew.media")
-
-# Client alternativi yt-dlp per ridurre i blocchi anti-bot su GitHub Actions senza cookie
-YT_PLAYER_CLIENTS = [
-    "android,web",
-    "ios,web",
-    "tv_embedded,web",
-    "mweb,web",
-]
 
 
 class MediaPipeline:
@@ -39,43 +31,76 @@ class MediaPipeline:
             self._whisper = WhisperModel(model_name, device="cpu", compute_type="int8")
         return self._whisper
 
-    def _run_yt_dlp_resilient(self, base_args: List[str], url: str, timeout: int = 180) -> None:
-        """Esegue yt-dlp provando piu player_client a zero cookie (e usa /tmp/cookies.txt solo se presente)."""
+    def _run_yt_dlp_resilient(self, base_args: List[str], url: str, timeout: int = 240) -> None:
+        """Esegue yt-dlp abilitando Node.js per il solver EJS di YouTube e fallback anti-SABR."""
         cookies_path = Path("/tmp/cookies.txt")
-        cookie_args = ["--cookies", str(cookies_path)] if cookies_path.exists() else []
-        last_err = None
+        has_cookies = cookies_path.exists() and cookies_path.stat().st_size > 0
 
-        for client in YT_PLAYER_CLIENTS:
+        # Strategie ordinate:
+        # 1) Con cookie + client default yt-dlp + solver JS Node
+        # 2) Con cookie + web_safari,tv (aggira esperimento SABR-only su mweb/web)
+        # 3) Senza cookie + android_vr / ios (ultimo paracadute se l'account e in SABR-only)
+        strategies: List[Tuple[str, List[str]]] = []
+        if has_cookies:
+            strategies.append((
+                "cookies+default",
+                ["--cookies", str(cookies_path)],
+            ))
+            strategies.append((
+                "cookies+web_safari,tv",
+                ["--cookies", str(cookies_path), "--extractor-args", "youtube:player_client=web_safari,tv,web"],
+            ))
+        strategies.append((
+            "nocookies+default",
+            [],
+        ))
+        strategies.append((
+            "nocookies+ios,web_safari",
+            ["--extractor-args", "youtube:player_client=ios,web_safari"],
+        ))
+
+        last_err: Optional[Exception] = None
+        for label, extra_args in strategies:
             cmd = [
                 "yt-dlp",
                 "--no-playlist",
-                "--extractor-args", f"youtube:player_client={client}",
-                *cookie_args,
+                "--js-runtimes", "node",
+                "--remote-components", "ejs:github",
+                *extra_args,
                 *base_args,
                 url,
             ]
             try:
-                logger.info("Avvio yt-dlp con player_client=%s...", client)
+                logger.info("Avvio yt-dlp strategia=%s...", label)
                 subprocess.run(cmd, check=True, timeout=timeout)
                 return
             except subprocess.CalledProcessError as exc:
-                logger.warning("yt-dlp fallito con client=%s (exit %s), provo fallback...", client, exc.returncode)
+                logger.warning("yt-dlp fallito con strategia=%s (exit %s), provo fallback...", label, exc.returncode)
                 last_err = exc
 
         if last_err is not None:
             raise last_err
 
     def download_audio_and_transcribe(self, url: str, job_dir: Path) -> List[Dict]:
-        """Scarica solo la traccia audio compressa e trascrive parola-per-parola."""
+        """Scarica la traccia audio (qualsiasi contenitore disponibile) e trascrive parola-per-parola."""
         job_dir.mkdir(parents=True, exist_ok=True)
-        audio_path = job_dir / "full_audio.m4a"
-        audio_path.unlink(missing_ok=True)
+        for old in job_dir.glob("full_audio.*"):
+            old.unlink(missing_ok=True)
+
+        out_tpl = str(job_dir / "full_audio.%(ext)s")
         self._run_yt_dlp_resilient(
-            ["-f", "ba[ext=m4a]/ba", "-o", str(audio_path)],
+            [
+                "-f", "ba[ext=m4a]/ba/b",
+                "-o", out_tpl,
+            ],
             url,
-            timeout=180,
+            timeout=240,
         )
-        return self.transcribe_file(audio_path)
+
+        matches = [p for p in job_dir.glob("full_audio.*") if p.suffix != ".part"]
+        if not matches:
+            raise FileNotFoundError(f"Nessun file audio scaricato in {job_dir}")
+        return self.transcribe_file(matches[0])
 
     def transcribe_file(self, media_path: Path) -> List[Dict]:
         model = self._get_whisper()
@@ -99,19 +124,19 @@ class MediaPipeline:
         self, url: str, start_sec: float, end_sec: float, out_mp4: Path
     ) -> Tuple[Path, float]:
         """Scarica solo il segmento [start_sec, end_sec], centra il volto in 9:16 e normalizza a -14 LUFS."""
-        raw_clip = out_mp4.parent / f"raw_{out_mp4.name}"
+        raw_clip = out_mp4.parent / f"raw_{out_mp4.stem}.mp4"
         raw_clip.unlink(missing_ok=True)
         section_arg = f"*{max(0.0, start_sec - 0.25):.2f}-{end_sec + 0.25:.2f}"
         self._run_yt_dlp_resilient(
             [
-                "-f", "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080]",
+                "-f", "bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b",
                 "--download-sections", section_arg,
                 "--force-keyframes-at-cuts",
                 "--merge-output-format", "mp4",
                 "-o", str(raw_clip),
             ],
             url,
-            timeout=180,
+            timeout=300,
         )
 
         face_x_ratio = self._detect_speaker_x_center(raw_clip)
@@ -135,7 +160,7 @@ class MediaPipeline:
             if not ok or frame is None:
                 continue
             h, w = frame.shape[:2]
-            if h > w:  # gia verticale
+            if h > w:
                 cap.release()
                 return 0.5
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
