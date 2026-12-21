@@ -57,33 +57,43 @@ jobs:
           YT_COOKIES_B64: ${{ secrets.YT_COOKIES_B64 }}
         run: |
           set -euo pipefail
-          if [ -z "$YT_COOKIES_B64" ]; then
-            echo "::error::Secret YT_COOKIES_B64 vuoto o non configurato"
-            exit 1
+          rm -f /tmp/cookies.txt /tmp/youtube-cookie-count.txt
+          cookie_b64="$(printf '%s' "${YT_COOKIES_B64:-}" | tr -d '[:space:]')"
+          if [ -z "$cookie_b64" ]; then
+            echo "::warning::Secret YT_COOKIES_B64 vuoto o non configurato; continuo senza cookie"
+            exit 0
           fi
-          printf '%s' "$YT_COOKIES_B64" | base64 --decode > /tmp/cookies.txt
+          if ! printf '%s' "$cookie_b64" | base64 --decode > /tmp/cookies.txt; then
+            echo "::warning::YT_COOKIES_B64 non è decodificabile; continuo senza cookie"
+            rm -f /tmp/cookies.txt
+            exit 0
+          fi
           if [ ! -s /tmp/cookies.txt ]; then
-            echo "::error::La decodifica dei cookie YouTube ha prodotto un file vuoto"
-            exit 1
-          fi
-          if ! head -n 1 /tmp/cookies.txt | grep -Eq '^# (Netscape|HTTP) Cookie File'; then
-            echo "::error::Il file cookie non ha un header Netscape riconosciuto"
-            exit 1
+            echo "::warning::La decodifica dei cookie YouTube ha prodotto un file vuoto; continuo senza cookie"
+            rm -f /tmp/cookies.txt
+            exit 0
           fi
           if ! awk '
             BEGIN { FS = "\t"; valid = 0; invalid = 0 }
+            { sub(/\r$/, "") }
             /^#/ && $0 !~ /^#HttpOnly_/ { next }
             NF == 0 { next }
             NF != 7 || $1 == "" || ($2 != "TRUE" && $2 != "FALSE") ||
               $3 !~ /^\// || ($4 != "TRUE" && $4 != "FALSE") ||
               $5 !~ /^[0-9]+$/ || $6 == "" { invalid = 1; next }
-            { valid++ }
+            {
+              domain = $1
+              sub(/^#HttpOnly_/, "", domain)
+              sub(/^\./, "", domain)
+              if (domain ~ /(^|\.)youtube\.com$/) valid++
+            }
             END { if (invalid || !valid) exit 1; print valid }
           ' /tmp/cookies.txt > /tmp/youtube-cookie-count.txt; then
-            echo "::error::Il file cookie Netscape è malformato o non contiene cookie"
-            exit 1
+            echo "::warning::Formato cookie Netscape non riconosciuto o senza cookie YouTube; continuo senza cookie"
+            rm -f /tmp/cookies.txt /tmp/youtube-cookie-count.txt
+            exit 0
           fi
-          echo "Cookie YouTube Netscape validati ($(cat /tmp/youtube-cookie-count.txt) righe); contenuto non registrato."
+          echo "Cookie YouTube Netscape validati ($(cat /tmp/youtube-cookie-count.txt) righe; contenuto non registrato)."
 
       - name: Esegui Ciclo Autonomo (Radar -> Taglio -> Remotion -> Pubblicazione Multi-Social)
         env:
