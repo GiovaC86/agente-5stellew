@@ -39,12 +39,25 @@ jobs:
           cache: 'npm'
           cache-dependency-path: remotion-kit/package.json
 
-      - name: Installa FFmpeg + Dipendenze Python + yt-dlp EJS + Remotion
+      - name: Setup Deno (JS Runtime nativo richiesto da yt-dlp EJS)
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Installa FFmpeg + Dipendenze Python + yt-dlp Nightly + PO-Token + Remotion
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
           pip install -r requirements.txt
-          pip install -U "yt-dlp[default]"
+          pip install -U --pre "yt-dlp[default]" yt-dlp-ejs bgutil-ytdlp-pot-provider
+          yt-dlp --version
+          which deno && deno --version
+          which node && node --version
           cd remotion-kit && npm install --no-audit --no-fund
+
+      - name: Avvia generatore locale PO-Token per YouTube (bgutil)
+        run: |
+          docker run -d --name bgutil-provider -p 4416:4416 brainicism/bgutil-ytdlp-pot-provider || true
+          sleep 3
 
       - name: Prepara cookie YouTube
         env:
@@ -75,9 +88,11 @@ jobs:
           echo "FORCE_VIDEO_URL length: ${#FORCE_VIDEO_URL}"
           python3 run_cycle.py
 
-      - name: Pulisci cookie temporanei
+      - name: Pulisci cookie e container temporanei
         if: always()
-        run: rm -f /tmp/cookies.txt
+        run: |
+          rm -f /tmp/cookies.txt
+          docker rm -f bgutil-provider >/dev/null 2>&1 || true
 
       - name: Salva MP4 prodotto come Artifact scaricabile da Web (7 giorni)
         uses: actions/upload-artifact@v4
