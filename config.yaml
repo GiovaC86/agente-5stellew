@@ -34,6 +34,7 @@ ai_brain:
   # Gemini 2.5 Flash non è disponibile per i progetti nuovi: usa un modello stabile corrente.
   provider: "gemini"               # opzioni: "gemini" | "openai_compatible"
   model: "gemini-3.5-flash-lite"
+  fallback_model: "gemini-3.1-flash-lite"   # usato solo se il primo resta sovraccarico
   openai_base_url: "https://api.deepseek.com/v1"
 
 video_engine:
