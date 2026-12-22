@@ -2,13 +2,13 @@
 
 **Ultimo aggiornamento: 22 dicembre 2026**
 
-Questi termini descrivono l’uso del progetto software **5 Stelle W**, che automatizza la selezione e l’elaborazione di video pubblici in clip verticali 9:16 e può distribuire i risultati sui servizi configurati.
+Questi termini descrivono l’uso del progetto software **5 Stelle W**, che monta in formato verticale 9:16 i video forniti dall’operatore e, su sua richiesta, li invia ai canali social configurati.
 
 Titolare del progetto: Giovanni Currò, email: giovanni.curro9@gmail.com.
 
 ## 1. Servizio
 
-Il progetto viene eseguito tramite GitHub Actions. Può leggere feed RSS e URL pubblici, scaricare e trascrivere video selezionati, creare montaggi e didascalie, mantenere uno storico tecnico e inviare i contenuti ai servizi collegati.
+Il progetto viene avviato manualmente tramite GitHub Actions. Trascrive un file video caricato dall’operatore, crea montaggio e didascalie e mantiene uno storico tecnico. Invia i contenuti ai servizi collegati solo se l’operatore lo seleziona espressamente al momento dell’avvio.
 
 Facebook e YouTube possono ricevere pubblicazioni quando sono configurate le credenziali necessarie; Instagram dipende anche dalla disponibilità di un URL video pubblico; Telegram può ricevere i file e i testi generati. Il client TikTok Content Posting API è opzionale: la modalità predefinita `draft` invia il video alla inbox TikTok, mentre `publish` avvia il post diretto solo se configurato esplicitamente e se app, account e autorizzazioni lo consentono. L’operatore deve configurare e proteggere le credenziali richieste e verificare le impostazioni di privacy prima di abilitare l’invio.
 

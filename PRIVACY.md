@@ -2,7 +2,7 @@
 
 **Ultimo aggiornamento: 22 dicembre 2026**
 
-Questa informativa descrive il trattamento dei dati connesso al progetto software **5 Stelle W**, che automatizza la selezione di contenuti video pubblici, la creazione di clip verticali 9:16 e la loro distribuzione sui canali social configurati.
+Questa informativa descrive il trattamento dei dati connesso al progetto software **5 Stelle W**, che monta in formato verticale 9:16 i video forniti dall’operatore e, su sua richiesta, li invia ai canali social configurati.
 
 ## 1. Chi tratta i dati
 
@@ -10,7 +10,7 @@ Il titolare del trattamento è Giovanni Currò, email: giovanni.curro9@gmail.com
 
 ## 2. Come funziona il progetto
 
-Il workflow eseguito tramite GitHub Actions può leggere feed RSS e URL di video pubblici, scaricare contenuti selezionati, trascriverne l’audio, generare un piano di montaggio e didascalie, produrre un video 9:16 e inviarlo ai servizi configurati.
+Il workflow, avviato manualmente tramite GitHub Actions, preleva un file video caricato dall’operatore nel repository GitHub, ne trascrive l’audio, genera un piano di montaggio e didascalie e produce un video 9:16. Non scarica video da YouTube o da altre piattaforme. L’invio ai servizi social configurati avviene solo se l’operatore lo seleziona espressamente al momento dell’avvio.
 
 Il codice può pubblicare su Facebook e YouTube quando sono configurate le relative credenziali; l’invio a Instagram dipende anche dalla disponibilità di un URL video accessibile. Il pacchetto video e i testi vengono inviati a Telegram se il bot è configurato. Il client TikTok Content Posting API è opzionale e non effettua chiamate senza le credenziali e il token GitHub per la rotazione del refresh token. La modalità predefinita è `draft`, che invia il video alla inbox TikTok per il completamento da parte dell’utente; la modalità `publish` richiede configurazione esplicita, autorizzazioni e audit TikTok. La privacy del post dipende dall’impostazione configurata e dalle opzioni consentite dall’account.
 
@@ -18,10 +18,10 @@ Il codice può pubblicare su Facebook e YouTube quando sono configurate le relat
 
 Il progetto può trattare:
 
-- URL, titoli, nomi dei canali e altri metadati associati a video e feed pubblici, per selezionare i contenuti da elaborare;
+- nome del file, titolo e nome dell’oratore indicati dall’operatore, per identificare il contenuto da elaborare;
 - audio e immagini dei video selezionati, trascrizioni con riferimenti temporali e, se presente, materiale d’archivio fornito dall’operatore, per creare il montaggio;
 - testi e didascalie generati, file video risultanti e informazioni tecniche sull’esito dei cicli di elaborazione;
-- identificativi degli account, credenziali API, token e, se configurati, cookie necessari alle funzioni di download o pubblicazione.
+- identificativi degli account, credenziali API e token necessari alle funzioni di elaborazione o pubblicazione.
 
 I dati sono trattati per gestire l’elaborazione editoriale automatizzata, generare e distribuire i contenuti, mantenere lo storico tecnico delle attività e diagnosticare errori.
 
@@ -37,7 +37,6 @@ In base alla configurazione, i dati strettamente necessari possono essere tratta
 
 - GitHub, per repository, esecuzione dei workflow, conservazione dello storico e hosting GitHub Pages;
 - il fornitore AI configurato, per la generazione editoriale;
-- YouTube e altri servizi dai quali provengono feed o video pubblici;
 - Meta (Facebook e Instagram), Google/YouTube, Telegram e TikTok se la funzione di pubblicazione è configurata e autorizzata.
 
 Questi servizi operano secondo le proprie condizioni e informative. Il trattamento può comportare trasferimenti verso paesi diversi da quello dell’interessato, secondo le modalità e le garanzie dichiarate dai rispettivi fornitori.
