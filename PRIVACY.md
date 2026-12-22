@@ -29,7 +29,7 @@ La trascrizione viene elaborata localmente dal workflow. Metadati e testo della 
 
 ## 4. Base giuridica
 
-Il titolare deve determinare e documentare la base giuridica applicabile a ciascun trattamento e verificare i diritti relativi ai contenuti e alle persone eventualmente riprese o citate. Questa informativa non sostituisce tale valutazione.
+Il trattamento si fonda sul legittimo interesse del titolare a realizzare e diffondere contenuti di informazione e comunicazione politica (art. 6, par. 1, lett. f, GDPR). Per le altre persone riconoscibili nei video, il titolare acquisisce il consenso o verifica, prima della pubblicazione, un’altra base giuridica idonea. I dati che rivelano opinioni politiche sono trattati solo in presenza di una condizione prevista dall’art. 9 GDPR, ad esempio se resi manifestamente pubblici dall’interessato.
 
 ## 5. Destinatari e servizi esterni
 
