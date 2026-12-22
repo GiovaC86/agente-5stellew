@@ -1,16 +1,12 @@
 # Informativa sulla privacy — 5 Stelle W
 
-**Ultimo aggiornamento: 21 dicembre 2026**
+**Ultimo aggiornamento: 22 dicembre 2026**
 
 Questa informativa descrive il trattamento dei dati connesso al progetto software **5 Stelle W**, che automatizza la selezione di contenuti video pubblici, la creazione di clip verticali 9:16 e la loro distribuzione sui canali social configurati.
 
-> **Da completare prima di usare questa informativa per la registrazione o la pubblicazione:**
-> Titolare del trattamento e contatto email: **[DA COMPILARE: titolare/contatto email]**.
-> Il titolare deve inserire i propri dati reali e verificare che l’informativa corrisponda alla configurazione effettiva del servizio.
-
 ## 1. Chi tratta i dati
 
-Il titolare del trattamento è **[DA COMPILARE: titolare/contatto email]**. Per richieste relative ai dati personali è possibile usare il contatto email che il titolare completerà in questo campo.
+Il titolare del trattamento è Giovanni Currò, email: giovanni.curro9@gmail.com. Per richieste relative ai dati personali è possibile scrivere a questo indirizzo.
 
 ## 2. Come funziona il progetto
 
@@ -54,7 +50,7 @@ Le pagine HTML di questa informativa e dei termini sono statiche e non includono
 
 ## 7. Diritti e contatti
 
-Per esercitare i diritti previsti dalla normativa applicabile, inclusi accesso, rettifica, cancellazione, limitazione, opposizione e reclamo all’autorità di controllo competente, contattare **[DA COMPILARE: titolare/contatto email]**. Il titolare valuterà e gestirà le richieste secondo la legge applicabile.
+Per esercitare i diritti previsti dalla normativa applicabile, inclusi accesso, rettifica, cancellazione, limitazione, opposizione e reclamo all’autorità di controllo competente, contattare Giovanni Currò, email: giovanni.curro9@gmail.com. Il titolare valuterà e gestirà le richieste secondo la legge applicabile.
 
 ## 8. Modifiche
 
