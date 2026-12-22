@@ -16,6 +16,11 @@ on:
         description: '(Opzionale) Argomento del video'
         required: false
         default: ''
+      prova:
+        description: 'Prova tecnica: usa un filmato generato, senza video tuo e senza pubblicare'
+        type: boolean
+        required: false
+        default: false
       pubblica:
         description: 'PUBBLICA SUBITO sui social collegati (lascia vuoto per avere solo il file)'
         type: boolean
@@ -40,6 +45,7 @@ jobs:
 
       - name: Scarica il video dalla release "video-sorgenti"
         id: sorgente
+        if: ${{ !inputs.prova }}
         env:
           GH_TOKEN: ${{ github.token }}
           NOME_FILE: ${{ inputs.nome_file }}
@@ -64,29 +70,37 @@ jobs:
           pip install -r requirements.txt
           cd remotion-kit && npm install --no-audit --no-fund
 
-      # Le credenziali social arrivano al programma solo se "pubblica" è selezionato.
+      - name: Genera il filmato di prova
+        if: ${{ inputs.prova }}
+        run: |
+          sudo apt-get install -y espeak-ng
+          mkdir -p data/input
+          espeak-ng -v it -s 135 -w data/input/prova.wav "Questa è una prova tecnica del montaggio. Il programma ascolta la voce, scrive i sottotitoli e aggiunge la grafica. Alla fine il video si può scaricare e controllare con calma. Nessun contenuto viene pubblicato."
+          ffmpeg -y -loglevel error -f lavfi -i color=c=0x24405f:s=1280x720:r=30 -i data/input/prova.wav -shortest -c:v libx264 -pix_fmt yuv420p -c:a aac data/input/prova-tecnica.mp4
+
+      # Le credenziali social arrivano al programma solo se "pubblica" è selezionato (mai nelle prove).
       - name: Trascrivi, taglia e monta
         env:
-          LOCAL_VIDEO: ${{ steps.sorgente.outputs.path }}
+          LOCAL_VIDEO: ${{ inputs.prova && 'data/input/prova-tecnica.mp4' || steps.sorgente.outputs.path }}
           FORCE_SPEAKER: ${{ inputs.oratore }}
           VIDEO_TITLE: ${{ inputs.titolo }}
-          PUBLISH_ENABLED: ${{ inputs.pubblica }}
+          PUBLISH_ENABLED: ${{ inputs.pubblica && !inputs.prova }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
-          FB_PAGE_ID_5STELLEW: ${{ inputs.pubblica && secrets.FB_PAGE_ID_5STELLEW || '' }}
-          FB_PAGE_ACCESS_TOKEN: ${{ inputs.pubblica && secrets.FB_PAGE_ACCESS_TOKEN || '' }}
-          IG_BUSINESS_USER_ID: ${{ inputs.pubblica && secrets.IG_BUSINESS_USER_ID || '' }}
-          YT_CLIENT_ID: ${{ inputs.pubblica && secrets.YT_CLIENT_ID || '' }}
-          YT_CLIENT_SECRET: ${{ inputs.pubblica && secrets.YT_CLIENT_SECRET || '' }}
-          YT_REFRESH_TOKEN: ${{ inputs.pubblica && secrets.YT_REFRESH_TOKEN || '' }}
-          TIKTOK_CLIENT_KEY: ${{ inputs.pubblica && secrets.TIKTOK_CLIENT_KEY || '' }}
-          TIKTOK_CLIENT_SECRET: ${{ inputs.pubblica && secrets.TIKTOK_CLIENT_SECRET || '' }}
-          TIKTOK_REFRESH_TOKEN: ${{ inputs.pubblica && secrets.TIKTOK_REFRESH_TOKEN || '' }}
-          TIKTOK_REFRESH_TOKEN_STORE_TOKEN: ${{ inputs.pubblica && secrets.TIKTOK_REFRESH_TOKEN_STORE_TOKEN || '' }}
+          FB_PAGE_ID_5STELLEW: ${{ inputs.pubblica && !inputs.prova && secrets.FB_PAGE_ID_5STELLEW || '' }}
+          FB_PAGE_ACCESS_TOKEN: ${{ inputs.pubblica && !inputs.prova && secrets.FB_PAGE_ACCESS_TOKEN || '' }}
+          IG_BUSINESS_USER_ID: ${{ inputs.pubblica && !inputs.prova && secrets.IG_BUSINESS_USER_ID || '' }}
+          YT_CLIENT_ID: ${{ inputs.pubblica && !inputs.prova && secrets.YT_CLIENT_ID || '' }}
+          YT_CLIENT_SECRET: ${{ inputs.pubblica && !inputs.prova && secrets.YT_CLIENT_SECRET || '' }}
+          YT_REFRESH_TOKEN: ${{ inputs.pubblica && !inputs.prova && secrets.YT_REFRESH_TOKEN || '' }}
+          TIKTOK_CLIENT_KEY: ${{ inputs.pubblica && !inputs.prova && secrets.TIKTOK_CLIENT_KEY || '' }}
+          TIKTOK_CLIENT_SECRET: ${{ inputs.pubblica && !inputs.prova && secrets.TIKTOK_CLIENT_SECRET || '' }}
+          TIKTOK_REFRESH_TOKEN: ${{ inputs.pubblica && !inputs.prova && secrets.TIKTOK_REFRESH_TOKEN || '' }}
+          TIKTOK_REFRESH_TOKEN_STORE_TOKEN: ${{ inputs.pubblica && !inputs.prova && secrets.TIKTOK_REFRESH_TOKEN_STORE_TOKEN || '' }}
           TIKTOK_PUBLISH_MODE: ${{ vars.TIKTOK_PUBLISH_MODE }}
           TIKTOK_PRIVACY_LEVEL: ${{ vars.TIKTOK_PRIVACY_LEVEL }}
-          TELEGRAM_BOT_TOKEN: ${{ inputs.pubblica && secrets.TELEGRAM_BOT_TOKEN || '' }}
-          TELEGRAM_CHAT_ID: ${{ inputs.pubblica && secrets.TELEGRAM_CHAT_ID || '' }}
+          TELEGRAM_BOT_TOKEN: ${{ inputs.pubblica && !inputs.prova && secrets.TELEGRAM_BOT_TOKEN || '' }}
+          TELEGRAM_CHAT_ID: ${{ inputs.pubblica && !inputs.prova && secrets.TELEGRAM_CHAT_ID || '' }}
         run: python3 run_cycle.py
 
       - name: Salva video e didascalie (scaricabili per 7 giorni)
@@ -100,6 +114,7 @@ jobs:
           retention-days: 7
 
       - name: Aggiorna storico
+        if: ${{ !inputs.prova }}
         run: |
           git config user.name "5StelleW-Bot"
           git config user.email "bot@5stellew.local"
