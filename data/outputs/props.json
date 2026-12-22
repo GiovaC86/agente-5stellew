@@ -1,338 +1,338 @@
 {
   "primaryVideo": "jobs/primary_2026-12-22_giovanni-curro-tasse.mp4",
-  "primaryDuration": 21.2,
+  "primaryDuration": 23.52,
   "speakerTag": "Giovanni Currò",
   "brandHeader": "5 STELLE W",
   "outroCta": "SEGUI LA PAGINA",
   "outroHandle": "@5stellew",
   "banner": {
-    "kicker": "VERITÀ FISCALE",
-    "title": "Le tasse scendono? Controlla tre cose",
-    "highlight": "scendono",
+    "kicker": "VERIFICA CONTI",
+    "title": "Prima di crederci controlla queste tre",
+    "highlight": "tre cose",
     "source": "Fonte: Giovanni Currò"
   },
   "words": [
     {
-      "text": "di",
+      "text": "Vi",
       "start": 0.78,
-      "end": 1.3,
+      "end": 1.42,
       "key": false
     },
     {
       "text": "dicono",
-      "start": 1.3,
-      "end": 1.62,
+      "start": 1.42,
+      "end": 1.76,
       "key": false
     },
     {
       "text": "che",
-      "start": 1.62,
-      "end": 1.82,
+      "start": 1.76,
+      "end": 1.92,
       "key": false
     },
     {
       "text": "le",
-      "start": 1.82,
-      "end": 1.94,
+      "start": 1.92,
+      "end": 2.12,
       "key": false
     },
     {
       "text": "tasse",
-      "start": 1.94,
-      "end": 2.32,
+      "start": 2.12,
+      "end": 2.44,
       "key": true
     },
     {
       "text": "scendono.",
-      "start": 2.32,
-      "end": 2.96,
+      "start": 2.44,
+      "end": 3.18,
       "key": false
     },
     {
       "text": "Prima",
-      "start": 3.26,
-      "end": 3.48,
+      "start": 3.48,
+      "end": 3.58,
       "key": false
     },
     {
       "text": "di",
-      "start": 3.48,
-      "end": 3.62,
+      "start": 3.58,
+      "end": 3.76,
       "key": false
     },
     {
       "text": "crederci",
-      "start": 3.62,
-      "end": 4.06,
+      "start": 3.76,
+      "end": 4.2,
       "key": false
     },
     {
       "text": "controllate",
-      "start": 4.06,
-      "end": 4.64,
+      "start": 4.2,
+      "end": 4.76,
       "key": false
     },
     {
       "text": "tre",
-      "start": 4.64,
-      "end": 4.86,
+      "start": 4.76,
+      "end": 4.98,
       "key": false
     },
     {
       "text": "cose.",
-      "start": 4.86,
-      "end": 5.28,
+      "start": 4.98,
+      "end": 5.42,
       "key": false
     },
     {
-      "text": "Uno,",
-      "start": 5.52,
-      "end": 5.78,
-      "key": false
+      "text": "1.",
+      "start": 5.78,
+      "end": 5.9,
+      "key": true
     },
     {
-      "text": "quanto",
-      "start": 6.1,
-      "end": 6.24,
+      "text": "Quanto",
+      "start": 6.08,
+      "end": 6.4,
       "key": false
     },
     {
       "text": "vi",
-      "start": 6.24,
-      "end": 6.48,
+      "start": 6.4,
+      "end": 6.56,
       "key": false
     },
     {
       "text": "resta",
-      "start": 6.48,
-      "end": 6.8,
-      "key": false
-    },
-    {
-      "text": "d",
-      "start": 6.8,
+      "start": 6.56,
       "end": 6.92,
       "key": false
     },
     {
-      "text": "'avvene",
+      "text": "davvero",
       "start": 6.92,
-      "end": 7.22,
+      "end": 7.2,
       "key": false
     },
     {
-      "text": "un",
-      "start": 7.22,
-      "end": 7.32,
+      "text": "in",
+      "start": 7.2,
+      "end": 7.4,
       "key": false
     },
     {
-      "text": "mustapaga?",
-      "start": 7.32,
-      "end": 7.92,
+      "text": "busta",
+      "start": 7.4,
+      "end": 7.8,
       "key": false
     },
     {
-      "text": "Due,",
-      "start": 8.28,
-      "end": 8.58,
+      "text": "paga?",
+      "start": 7.8,
+      "end": 8.08,
       "key": false
     },
     {
-      "text": "quanto",
-      "start": 9.24,
-      "end": 9.36,
+      "text": "2.",
+      "start": 8.4,
+      "end": 8.86,
+      "key": true
+    },
+    {
+      "text": "Quanto",
+      "start": 9.28,
+      "end": 9.56,
       "key": false
     },
     {
       "text": "è",
-      "start": 9.36,
-      "end": 9.58,
+      "start": 9.56,
+      "end": 9.6,
       "key": false
     },
     {
       "text": "aumentata",
-      "start": 9.58,
-      "end": 10.02,
+      "start": 9.6,
+      "end": 10.08,
       "key": false
     },
     {
       "text": "la",
-      "start": 10.02,
-      "end": 10.16,
+      "start": 10.08,
+      "end": 10.34,
       "key": false
     },
     {
       "text": "spesa",
-      "start": 10.16,
-      "end": 10.5,
+      "start": 10.34,
+      "end": 10.6,
       "key": false
     },
     {
       "text": "di",
-      "start": 10.5,
-      "end": 10.66,
+      "start": 10.6,
+      "end": 10.78,
       "key": false
     },
     {
       "text": "ogni",
-      "start": 10.66,
-      "end": 10.84,
+      "start": 10.78,
+      "end": 11.0,
       "key": false
     },
     {
       "text": "giorno?",
-      "start": 10.84,
-      "end": 11.14,
+      "start": 11.0,
+      "end": 11.3,
       "key": false
     },
     {
-      "text": "Trè,",
-      "start": 11.46,
-      "end": 11.8,
-      "key": false
+      "text": "3.",
+      "start": 11.5,
+      "end": 11.98,
+      "key": true
     },
     {
-      "text": "quali",
-      "start": 12.16,
-      "end": 12.38,
+      "text": "Quali",
+      "start": 12.26,
+      "end": 12.5,
       "key": false
     },
     {
       "text": "servizi",
-      "start": 12.38,
-      "end": 12.98,
+      "start": 12.5,
+      "end": 13.16,
       "key": true
     },
     {
       "text": "oggi",
-      "start": 12.98,
-      "end": 13.52,
+      "start": 13.16,
+      "end": 13.7,
       "key": false
     },
     {
       "text": "pagate",
-      "start": 13.52,
-      "end": 14.08,
+      "start": 13.7,
+      "end": 14.16,
       "key": false
     },
     {
       "text": "di",
-      "start": 14.08,
-      "end": 14.24,
+      "start": 14.16,
+      "end": 14.36,
       "key": false
     },
     {
       "text": "tasca",
-      "start": 14.24,
-      "end": 14.58,
+      "start": 14.36,
+      "end": 14.7,
       "key": false
     },
     {
       "text": "vostra?",
-      "start": 14.58,
-      "end": 15.1,
+      "start": 14.7,
+      "end": 15.0,
       "key": false
     },
     {
       "text": "Sono",
-      "start": 15.46,
-      "end": 15.6,
+      "start": 15.52,
+      "end": 15.68,
       "key": false
     },
     {
       "text": "Giovanni",
-      "start": 15.6,
-      "end": 15.98,
+      "start": 15.68,
+      "end": 16.1,
       "key": false
     },
     {
       "text": "Currò,",
-      "start": 15.98,
-      "end": 16.4,
+      "start": 16.1,
+      "end": 16.56,
       "key": false
     },
     {
       "text": "commercialista.",
-      "start": 16.56,
-      "end": 17.36,
+      "start": 16.58,
+      "end": 17.42,
       "key": false
     },
     {
       "text": "I",
-      "start": 17.52,
-      "end": 17.6,
+      "start": 17.62,
+      "end": 17.76,
       "key": false
     },
     {
       "text": "conti",
-      "start": 17.6,
-      "end": 18.06,
+      "start": 17.76,
+      "end": 18.14,
       "key": false
     },
     {
       "text": "si",
-      "start": 18.06,
-      "end": 18.22,
+      "start": 18.14,
+      "end": 18.36,
       "key": false
     },
     {
       "text": "fanno",
-      "start": 18.22,
-      "end": 18.52,
+      "start": 18.36,
+      "end": 18.58,
       "key": false
     },
     {
       "text": "alla",
-      "start": 18.52,
-      "end": 18.66,
+      "start": 18.58,
+      "end": 18.78,
       "key": false
     },
     {
       "text": "fine,",
-      "start": 18.66,
-      "end": 18.96,
+      "start": 18.78,
+      "end": 19.12,
       "key": false
     },
     {
       "text": "non",
-      "start": 19.32,
-      "end": 19.62,
+      "start": 19.6,
+      "end": 19.78,
       "key": false
     },
     {
       "text": "negli",
-      "start": 19.62,
-      "end": 19.96,
+      "start": 19.78,
+      "end": 20.1,
       "key": false
     },
     {
       "text": "annunci.",
-      "start": 19.96,
-      "end": 20.4,
-      "key": true
+      "start": 20.1,
+      "end": 20.52,
+      "key": false
     }
   ],
   "callouts": [
     {
-      "at": 2.1,
-      "dur": 4.5,
+      "at": 3.5,
+      "dur": 3.0,
       "props": {
-        "prefix": "Punto 1: ",
-        "text": "busta paga",
+        "prefix": "1.",
+        "text": "Busta paga",
         "suffix": "",
-        "label": "Quanto vi resta davvero in tasca",
+        "label": "Quanto vi resta davvero?",
         "source": "Giovanni Currò"
       }
     },
     {
-      "at": 13.5,
-      "dur": 4.0,
+      "at": 13.1,
+      "dur": 3.0,
       "props": {
-        "prefix": "Punto 3: ",
-        "text": "servizi",
+        "prefix": "3.",
+        "text": "Servizi",
         "suffix": "",
-        "label": "Cosa pagate oggi di tasca vostra",
+        "label": "Pagati di tasca vostra",
         "source": "Giovanni Currò"
       }
     }
