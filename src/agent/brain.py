@@ -6,12 +6,22 @@ abbinare eventualmente una clip di Giovanni Curro (formato Combo) e scrivere cop
 import json
 import logging
 import os
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Dict, List
 
 logger = logging.getLogger("5stellew.brain")
+
+
+RETRY_DELAYS_SEC = (10, 20, 40)
+
+
+class GeminiError(RuntimeError):
+    def __init__(self, message: str, temporary: bool):
+        super().__init__(message)
+        self.temporary = temporary
 
 
 class EditorialBrain:
@@ -111,8 +121,24 @@ Rispondi ESCLUSIVAMENTE con un oggetto JSON valido con questa struttura:
         return "\n".join(lines[:350])
 
     def _call_gemini(self, system_prompt: str, user_prompt: str) -> Dict:
+        """Riprova sui sovraccarichi temporanei, poi passa al modello di riserva."""
+        models = [self.ai_cfg.get("model", "gemini-3.5-flash-lite"), self.ai_cfg.get("fallback_model")]
+        last_error = None
+        for model in filter(None, models):
+            for delay in (*RETRY_DELAYS_SEC, None):
+                try:
+                    return self._call_gemini_once(model, system_prompt, user_prompt)
+                except GeminiError as exc:
+                    if not exc.temporary:
+                        raise
+                    last_error = exc
+                    logger.warning("%s", exc)
+                    if delay:
+                        time.sleep(delay)
+        raise last_error
+
+    def _call_gemini_once(self, model: str, system_prompt: str, user_prompt: str) -> Dict:
         api_key = os.environ.get("GEMINI_API_KEY", "")
-        model = self.ai_cfg.get("model", "gemini-3.5-flash-lite")
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
         payload = {
             "systemInstruction": {"parts": [{"text": system_prompt}]},
@@ -138,7 +164,10 @@ Rispondi ESCLUSIVAMENTE con un oggetto JSON valido con questa struttura:
                 detail = "nessun dettaglio"
             if api_key:
                 detail = detail.replace(api_key, "***")
-            raise RuntimeError(f"Gemini ({model}) HTTP {exc.code}: {detail}") from None
+            raise GeminiError(
+                f"Gemini ({model}) HTTP {exc.code}: {detail}",
+                temporary=exc.code == 429 or exc.code >= 500,
+            ) from None
         raw_text = body["candidates"][0]["content"]["parts"][0]["text"]
         return json.loads(raw_text)
 
