@@ -10,6 +10,7 @@ import logging
 import os
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -33,6 +34,8 @@ OUTPUT_DIR = ROOT / "data" / "outputs"
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v"}
 # Un file dell'operatore fino a questa durata viene montato per intero.
 MAX_FULL_CLIP_SEC = 65.0
+# La chiusura "SEGUI LA PAGINA" copre gli ultimi 2,8 secondi del video.
+OUTRO_SEC = 2.8
 
 
 def publishing_enabled() -> bool:
@@ -171,6 +174,22 @@ def normalize_cut(plan: dict, duration: float) -> dict:
     return {**plan, "mode": "single", "matched_curro_clip_id": None, "start_sec": start, "end_sec": end}
 
 
+def make_room_for_outro(clip: Path, duration: float, speech_end: float) -> tuple[Path, float]:
+    """Prolunga l'ultimo fotogramma, in silenzio, se la chiusura coprirebbe il parlato."""
+    target = round(speech_end + 0.2 + OUTRO_SEC, 2)
+    if target <= duration:
+        return clip, duration
+    extended = clip.with_name(f"{clip.stem}_esteso.mp4")
+    subprocess.run(
+        ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(clip),
+         "-vf", f"tpad=stop_mode=clone:stop_duration={target - duration + 1:.2f}", "-af", "apad",
+         "-t", f"{target:.2f}", "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+         "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", str(extended)],
+        check=True, timeout=240,
+    )
+    return extended, target
+
+
 def process_local_video(source: Path, speaker: str, title: str, brain, media, publisher) -> Path:
     """Monta un video fornito dall'operatore. Nessun download da piattaforme esterne."""
     if not source.is_file():
@@ -200,6 +219,9 @@ def process_local_video(source: Path, speaker: str, title: str, brain, media, pu
     primary_mp4, primary_dur = media.download_and_crop_vertical(
         "", plan["start_sec"], plan["end_sec"], job_dir / "primary_9x16.mp4"
     )
+    spoken = [w["end"] for w in words if plan["start_sec"] <= w["end"] <= plan["end_sec"] + 0.25]
+    speech_end = max(spoken, default=plan["end_sec"]) - max(0.0, plan["start_sec"] - 0.25)
+    primary_mp4, primary_dur = make_room_for_outro(primary_mp4, primary_dur, speech_end)
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     out_file = OUTPUT_DIR / f"{dt.date.today().isoformat()}_{slug}.mp4"
