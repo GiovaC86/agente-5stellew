@@ -1,11 +1,10 @@
 # Termini di servizio — 5 Stelle W
 
-**Ultimo aggiornamento: 21 dicembre 2026**
+**Ultimo aggiornamento: 22 dicembre 2026**
 
 Questi termini descrivono l’uso del progetto software **5 Stelle W**, che automatizza la selezione e l’elaborazione di video pubblici in clip verticali 9:16 e può distribuire i risultati sui servizi configurati.
 
-> **Da completare prima di usare questi termini per una registrazione o una pubblicazione:**
-> Titolare e contatto email: **[DA COMPILARE: titolare/contatto email]**.
+Titolare del progetto: Giovanni Currò, email: giovanni.curro9@gmail.com.
 
 ## 1. Servizio
 
@@ -41,4 +40,4 @@ Il titolare può modificare, sospendere o interrompere il progetto e aggiornare 
 
 ## 7. Contatti
 
-Per domande sui termini, contattare **[DA COMPILARE: titolare/contatto email]**.
+Per domande sui termini, contattare Giovanni Currò, email: giovanni.curro9@gmail.com.
