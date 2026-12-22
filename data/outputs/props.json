@@ -1,0 +1,340 @@
+{
+  "primaryVideo": "jobs/primary_2026-12-22_giovanni-curro-tasse.mp4",
+  "primaryDuration": 21.2,
+  "speakerTag": "Giovanni Currò",
+  "brandHeader": "5 STELLE W",
+  "outroCta": "SEGUI LA PAGINA",
+  "outroHandle": "@5stellew",
+  "banner": {
+    "kicker": "VERITÀ FISCALE",
+    "title": "Le tasse scendono? Controlla tre cose",
+    "highlight": "scendono",
+    "source": "Fonte: Giovanni Currò"
+  },
+  "words": [
+    {
+      "text": "di",
+      "start": 0.78,
+      "end": 1.3,
+      "key": false
+    },
+    {
+      "text": "dicono",
+      "start": 1.3,
+      "end": 1.62,
+      "key": false
+    },
+    {
+      "text": "che",
+      "start": 1.62,
+      "end": 1.82,
+      "key": false
+    },
+    {
+      "text": "le",
+      "start": 1.82,
+      "end": 1.94,
+      "key": false
+    },
+    {
+      "text": "tasse",
+      "start": 1.94,
+      "end": 2.32,
+      "key": true
+    },
+    {
+      "text": "scendono.",
+      "start": 2.32,
+      "end": 2.96,
+      "key": false
+    },
+    {
+      "text": "Prima",
+      "start": 3.26,
+      "end": 3.48,
+      "key": false
+    },
+    {
+      "text": "di",
+      "start": 3.48,
+      "end": 3.62,
+      "key": false
+    },
+    {
+      "text": "crederci",
+      "start": 3.62,
+      "end": 4.06,
+      "key": false
+    },
+    {
+      "text": "controllate",
+      "start": 4.06,
+      "end": 4.64,
+      "key": false
+    },
+    {
+      "text": "tre",
+      "start": 4.64,
+      "end": 4.86,
+      "key": false
+    },
+    {
+      "text": "cose.",
+      "start": 4.86,
+      "end": 5.28,
+      "key": false
+    },
+    {
+      "text": "Uno,",
+      "start": 5.52,
+      "end": 5.78,
+      "key": false
+    },
+    {
+      "text": "quanto",
+      "start": 6.1,
+      "end": 6.24,
+      "key": false
+    },
+    {
+      "text": "vi",
+      "start": 6.24,
+      "end": 6.48,
+      "key": false
+    },
+    {
+      "text": "resta",
+      "start": 6.48,
+      "end": 6.8,
+      "key": false
+    },
+    {
+      "text": "d",
+      "start": 6.8,
+      "end": 6.92,
+      "key": false
+    },
+    {
+      "text": "'avvene",
+      "start": 6.92,
+      "end": 7.22,
+      "key": false
+    },
+    {
+      "text": "un",
+      "start": 7.22,
+      "end": 7.32,
+      "key": false
+    },
+    {
+      "text": "mustapaga?",
+      "start": 7.32,
+      "end": 7.92,
+      "key": false
+    },
+    {
+      "text": "Due,",
+      "start": 8.28,
+      "end": 8.58,
+      "key": false
+    },
+    {
+      "text": "quanto",
+      "start": 9.24,
+      "end": 9.36,
+      "key": false
+    },
+    {
+      "text": "è",
+      "start": 9.36,
+      "end": 9.58,
+      "key": false
+    },
+    {
+      "text": "aumentata",
+      "start": 9.58,
+      "end": 10.02,
+      "key": false
+    },
+    {
+      "text": "la",
+      "start": 10.02,
+      "end": 10.16,
+      "key": false
+    },
+    {
+      "text": "spesa",
+      "start": 10.16,
+      "end": 10.5,
+      "key": false
+    },
+    {
+      "text": "di",
+      "start": 10.5,
+      "end": 10.66,
+      "key": false
+    },
+    {
+      "text": "ogni",
+      "start": 10.66,
+      "end": 10.84,
+      "key": false
+    },
+    {
+      "text": "giorno?",
+      "start": 10.84,
+      "end": 11.14,
+      "key": false
+    },
+    {
+      "text": "Trè,",
+      "start": 11.46,
+      "end": 11.8,
+      "key": false
+    },
+    {
+      "text": "quali",
+      "start": 12.16,
+      "end": 12.38,
+      "key": false
+    },
+    {
+      "text": "servizi",
+      "start": 12.38,
+      "end": 12.98,
+      "key": true
+    },
+    {
+      "text": "oggi",
+      "start": 12.98,
+      "end": 13.52,
+      "key": false
+    },
+    {
+      "text": "pagate",
+      "start": 13.52,
+      "end": 14.08,
+      "key": false
+    },
+    {
+      "text": "di",
+      "start": 14.08,
+      "end": 14.24,
+      "key": false
+    },
+    {
+      "text": "tasca",
+      "start": 14.24,
+      "end": 14.58,
+      "key": false
+    },
+    {
+      "text": "vostra?",
+      "start": 14.58,
+      "end": 15.1,
+      "key": false
+    },
+    {
+      "text": "Sono",
+      "start": 15.46,
+      "end": 15.6,
+      "key": false
+    },
+    {
+      "text": "Giovanni",
+      "start": 15.6,
+      "end": 15.98,
+      "key": false
+    },
+    {
+      "text": "Currò,",
+      "start": 15.98,
+      "end": 16.4,
+      "key": false
+    },
+    {
+      "text": "commercialista.",
+      "start": 16.56,
+      "end": 17.36,
+      "key": false
+    },
+    {
+      "text": "I",
+      "start": 17.52,
+      "end": 17.6,
+      "key": false
+    },
+    {
+      "text": "conti",
+      "start": 17.6,
+      "end": 18.06,
+      "key": false
+    },
+    {
+      "text": "si",
+      "start": 18.06,
+      "end": 18.22,
+      "key": false
+    },
+    {
+      "text": "fanno",
+      "start": 18.22,
+      "end": 18.52,
+      "key": false
+    },
+    {
+      "text": "alla",
+      "start": 18.52,
+      "end": 18.66,
+      "key": false
+    },
+    {
+      "text": "fine,",
+      "start": 18.66,
+      "end": 18.96,
+      "key": false
+    },
+    {
+      "text": "non",
+      "start": 19.32,
+      "end": 19.62,
+      "key": false
+    },
+    {
+      "text": "negli",
+      "start": 19.62,
+      "end": 19.96,
+      "key": false
+    },
+    {
+      "text": "annunci.",
+      "start": 19.96,
+      "end": 20.4,
+      "key": true
+    }
+  ],
+  "callouts": [
+    {
+      "at": 2.1,
+      "dur": 4.5,
+      "props": {
+        "prefix": "Punto 1: ",
+        "text": "busta paga",
+        "suffix": "",
+        "label": "Quanto vi resta davvero in tasca",
+        "source": "Giovanni Currò"
+      }
+    },
+    {
+      "at": 13.5,
+      "dur": 4.0,
+      "props": {
+        "prefix": "Punto 3: ",
+        "text": "servizi",
+        "suffix": "",
+        "label": "Cosa pagate oggi di tasca vostra",
+        "source": "Giovanni Currò"
+      }
+    }
+  ]
+}
