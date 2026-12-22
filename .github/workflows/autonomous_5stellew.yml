@@ -1,18 +1,26 @@
-name: 5 Stelle W — Agente Autonomo Gratuito
+name: 5 Stelle W — Monta un mio video
 
+# Solo avvio manuale: nessuna esecuzione programmata.
 on:
-  schedule:
-    - cron: '15 7,12,18 * * *'
   workflow_dispatch:
     inputs:
-      force_video_url:
-        description: '(Opzionale) Incolla URL YouTube/Social specifico da tagliare subito'
+      nome_file:
+        description: 'Nome del file nella release "video-sorgenti" (vuoto se ce n''è uno solo)'
         required: false
         default: ''
-      force_speaker:
-        description: 'Nome oratore (es. Giuseppe Conte, Giovanni Currò)'
+      oratore:
+        description: 'Nome di chi parla'
         required: false
-        default: 'Giuseppe Conte'
+        default: 'Giovanni Currò'
+      titolo:
+        description: '(Opzionale) Argomento del video'
+        required: false
+        default: ''
+      pubblica:
+        description: 'PUBBLICA SUBITO sui social collegati (lascia vuoto per avere solo il file)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -22,13 +30,20 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  produce-and-publish:
+  monta-video:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
 
     steps:
-      - name: Checkout repository e archivio stato
+      - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Scarica il video dalla release "video-sorgenti"
+        id: sorgente
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOME_FILE: ${{ inputs.nome_file }}
+        run: python3 scripts/fetch_source_video.py
 
       - name: Setup Python 3.11 con cache pip
         uses: actions/setup-python@v5
@@ -36,110 +51,59 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
-      - name: Setup Node.js 20 con cache npm (per Kit Animato Remotion)
+      - name: Setup Node.js 20
         uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: 'npm'
           cache-dependency-path: remotion-kit/package.json
 
-      - name: Setup Deno (JS Runtime nativo per yt-dlp EJS)
-        uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
-
-      - name: Installa FFmpeg e dipendenze Python
+      - name: Installa FFmpeg e dipendenze
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
           pip install -r requirements.txt
-          pip install -U --pre "yt-dlp[default]"
-          yt-dlp --version
           cd remotion-kit && npm install --no-audit --no-fund
 
-      - name: Decodifica e valida cookie YouTube
+      # Le credenziali social arrivano al programma solo se "pubblica" è selezionato.
+      - name: Trascrivi, taglia e monta
         env:
-          YT_COOKIES_B64: ${{ secrets.YT_COOKIES_B64 }}
-        run: |
-          set -euo pipefail
-          rm -f /tmp/cookies.txt /tmp/youtube-cookie-count.txt
-          cookie_b64="$(printf '%s' "${YT_COOKIES_B64:-}" | tr -d '[:space:]')"
-          if [ -z "$cookie_b64" ]; then
-            echo "::warning::Secret YT_COOKIES_B64 vuoto o non configurato; continuo senza cookie"
-            exit 0
-          fi
-          if ! printf '%s' "$cookie_b64" | base64 --decode > /tmp/cookies.txt; then
-            echo "::warning::YT_COOKIES_B64 non è decodificabile; continuo senza cookie"
-            rm -f /tmp/cookies.txt
-            exit 0
-          fi
-          if [ ! -s /tmp/cookies.txt ]; then
-            echo "::warning::La decodifica dei cookie YouTube ha prodotto un file vuoto; continuo senza cookie"
-            rm -f /tmp/cookies.txt
-            exit 0
-          fi
-          if ! awk '
-            BEGIN { FS = "\t"; valid = 0; invalid = 0 }
-            { sub(/\r$/, "") }
-            /^#/ && $0 !~ /^#HttpOnly_/ { next }
-            NF == 0 { next }
-            NF != 7 || $1 == "" || ($2 != "TRUE" && $2 != "FALSE") ||
-              $3 !~ /^\// || ($4 != "TRUE" && $4 != "FALSE") ||
-              $5 !~ /^[0-9]+$/ || $6 == "" { invalid = 1; next }
-            {
-              domain = $1
-              sub(/^#HttpOnly_/, "", domain)
-              sub(/^\./, "", domain)
-              if (domain ~ /(^|\.)youtube\.com$/) valid++
-            }
-            END { if (invalid || !valid) exit 1; print valid }
-          ' /tmp/cookies.txt > /tmp/youtube-cookie-count.txt; then
-            echo "::warning::Formato cookie Netscape non riconosciuto o senza cookie YouTube; continuo senza cookie"
-            rm -f /tmp/cookies.txt /tmp/youtube-cookie-count.txt
-            exit 0
-          fi
-          echo "Cookie YouTube Netscape validati ($(cat /tmp/youtube-cookie-count.txt) righe; contenuto non registrato)."
-
-      - name: Esegui Ciclo Autonomo (Radar -> Taglio -> Remotion -> Pubblicazione Multi-Social)
-        env:
+          LOCAL_VIDEO: ${{ steps.sorgente.outputs.path }}
+          FORCE_SPEAKER: ${{ inputs.oratore }}
+          VIDEO_TITLE: ${{ inputs.titolo }}
+          PUBLISH_ENABLED: ${{ inputs.pubblica }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
-          FB_PAGE_ID_5STELLEW: ${{ secrets.FB_PAGE_ID_5STELLEW }}
-          FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
-          IG_BUSINESS_USER_ID: ${{ secrets.IG_BUSINESS_USER_ID }}
-          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
-          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
-          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
-          TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
-          TIKTOK_REFRESH_TOKEN_STORE_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN_STORE_TOKEN }}
+          FB_PAGE_ID_5STELLEW: ${{ inputs.pubblica && secrets.FB_PAGE_ID_5STELLEW || '' }}
+          FB_PAGE_ACCESS_TOKEN: ${{ inputs.pubblica && secrets.FB_PAGE_ACCESS_TOKEN || '' }}
+          IG_BUSINESS_USER_ID: ${{ inputs.pubblica && secrets.IG_BUSINESS_USER_ID || '' }}
+          YT_CLIENT_ID: ${{ inputs.pubblica && secrets.YT_CLIENT_ID || '' }}
+          YT_CLIENT_SECRET: ${{ inputs.pubblica && secrets.YT_CLIENT_SECRET || '' }}
+          YT_REFRESH_TOKEN: ${{ inputs.pubblica && secrets.YT_REFRESH_TOKEN || '' }}
+          TIKTOK_CLIENT_KEY: ${{ inputs.pubblica && secrets.TIKTOK_CLIENT_KEY || '' }}
+          TIKTOK_CLIENT_SECRET: ${{ inputs.pubblica && secrets.TIKTOK_CLIENT_SECRET || '' }}
+          TIKTOK_REFRESH_TOKEN: ${{ inputs.pubblica && secrets.TIKTOK_REFRESH_TOKEN || '' }}
+          TIKTOK_REFRESH_TOKEN_STORE_TOKEN: ${{ inputs.pubblica && secrets.TIKTOK_REFRESH_TOKEN_STORE_TOKEN || '' }}
           TIKTOK_PUBLISH_MODE: ${{ vars.TIKTOK_PUBLISH_MODE }}
           TIKTOK_PRIVACY_LEVEL: ${{ vars.TIKTOK_PRIVACY_LEVEL }}
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          FORCE_VIDEO_URL: ${{ github.event.inputs.force_video_url }}
-          FORCE_SPEAKER: ${{ github.event.inputs.force_speaker }}
-        run: |
-          echo "FORCE_VIDEO_URL length: ${#FORCE_VIDEO_URL}"
-          python3 run_cycle.py
+          TELEGRAM_BOT_TOKEN: ${{ inputs.pubblica && secrets.TELEGRAM_BOT_TOKEN || '' }}
+          TELEGRAM_CHAT_ID: ${{ inputs.pubblica && secrets.TELEGRAM_CHAT_ID || '' }}
+        run: python3 run_cycle.py
 
-      - name: Salva MP4 prodotto come Artifact scaricabile da Web (7 giorni)
+      - name: Salva video e didascalie (scaricabili per 7 giorni)
         uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: reel-5stellew-${{ github.run_number }}
-          path: data/outputs/*.mp4
-          if-no-files-found: ignore
+          path: |
+            data/outputs/*.mp4
+            data/outputs/*.txt
+          if-no-files-found: error
           retention-days: 7
 
-      - name: Pulisci cookie temporanei
-        if: always()
-        run: rm -f /tmp/cookies.txt /tmp/youtube-cookie-count.txt
-
-      - name: Aggiorna storico SQLite e Dashboard Web (state/)
+      - name: Aggiorna storico
         run: |
           git config user.name "5StelleW-Bot"
           git config user.email "bot@5stellew.local"
           git add state/
-          git diff --staged --quiet || git commit -m "chore(5stellew): aggiorna storico pubblicazioni"
+          git diff --staged --quiet || git commit -m "chore(5stellew): aggiorna storico"
+          git pull --rebase
           git push

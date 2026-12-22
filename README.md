@@ -1,23 +1,24 @@
-# 5 Stelle W — Edizione 100% Gratuita (Serverless su GitHub Actions + API)
+# 5 Stelle W — Montaggio dei propri video su GitHub Actions
 
-Zero costi fissi di VPS, zero abbonamenti a tool di scheduling e **zero token consumati su Claude Pro**. Paghi esclusivamente i centesimi della chiave API LLM (o usi il piano gratuito di Gemini Flash / Groq).
+Carichi un tuo video, avvii il montaggio dal browser e scarichi un reel 9:16 con sottotitoli, grafica *5 Stelle W* e didascalie pronte. Non scarica nulla da YouTube e **non pubblica nulla** se non lo chiedi.
 
-## Dove gira gratis sul Web?
-1. **Calcolo & Rendering Remotion (0 €/mese):** gira sui runner cloud gratuiti di **GitHub Actions** (`.github/workflows/autonomous_5stellew.yml`), che si accendono da soli 3 volte al giorno (`08:15`, `13:15`, `19:15`), scaricano la clip, eseguono `faster-whisper` + **Remotion**, pubblicano e si spengono.
-   - *Nota sui minuti gratuiti GitHub:* un repository privato GitHub Free include **2.000 minuti/mese gratis** (~130-180 esecuzioni al mese, perfette per 3 cicli al giorno). Se tieni il codice in un repo pubblico (le chiavi restano segrete e criptate in *GitHub Secrets*), i minuti sono **illimitati**.
-2. **Pubblicazione Social (0 €/mese):** usa le API ufficiali gratuite dirette (`src/agent/direct_free_publishers.py`):
-   - **Facebook (`facebook.com/5stellew`)** e **Instagram Reels**: Meta Graph API ufficiale (gratuita).
-   - **YouTube Shorts**: YouTube Data API v3 ufficiale (gratuita).
-   - **TikTok Content Posting API**: integrazione opzionale; in modalità predefinita `draft` invia il video generato alla inbox TikTok, mentre `publish` richiede abilitazione esplicita, app approvata e autorizzazioni adeguate. La pagina demo e lo script `scripts/tiktok_dry_run.py` mostrano solo OAuth/payload e non pubblicano.
-   - **Bot Telegram**: può recapitare l’MP4 generato e le didascalie pronte per la condivisione manuale su TikTok/X.
+## Come montare un video
+1. Apri **Releases** nel repository ed entra nella bozza **video-sorgenti** (matita *Edit*). Se non esiste: *Draft a new release*, tag e titolo `video-sorgenti`.
+2. Trascina il file (MP4, MOV o M4V, fino a 2 GB) nell'area degli allegati e premi **Save draft**, non *Publish*: finché è una bozza la vede solo chi può modificare il repository.
+3. Apri **Actions → 5 Stelle W — Monta un mio video → Run workflow**. Indica il nome del file se nella release ce n'è più di uno.
+4. A fine esecuzione apri la pagina della run e scarica **reel-5stellew-…** da *Artifacts*: contiene l'MP4 e un `.txt` con le didascalie. Resta disponibile 7 giorni.
 
-## Setup in 5 minuti (tutto da Browser, senza terminale)
-1. Crea un nuovo repository su **GitHub** (es. `agente-5stellew`) e carica il contenuto di questa cartella.
-2. Vai su **Settings -> Secrets and variables -> Actions -> New repository secret** e inserisci:
-   - `GEMINI_API_KEY` (la tua chiave API)
-   - `FB_PAGE_ID_5STELLEW` e `FB_PAGE_ACCESS_TOKEN` (token pagina permanente da Meta for Developers)
-   - `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` (creato gratis con `@BotFather`)
-   - *(Opzionali)* `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN` e `IG_BUSINESS_USER_ID`
-   - *(TikTok opzionale)* `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `TIKTOK_REFRESH_TOKEN` e `TIKTOK_REFRESH_TOKEN_STORE_TOKEN` (PAT con permesso di aggiornare gli Actions secrets); in **Variables** imposta `TIKTOK_PUBLISH_MODE` a `draft` o, solo se l’app è approvata, `publish`. Privacy predefinita: `SELF_ONLY`.
-3. Vai nella scheda **Actions** del repository GitHub dal browser e clicca **"Run workflow"**: vedrai il primo reel animato *5 Stelle W* generato e pubblicato in cloud a costo zero.
-4. Per alimentare il **Formato Combo (Conte + Giovanni Currò)**, carica quando vuoi qualche tuo reel `.mp4` nella cartella `data/curro_archive/` del repository direttamente dal browser di GitHub.
+I video fino a 65 secondi vengono montati per intero; da quelli più lunghi l'IA sceglie il passaggio migliore. Ricontrolla sempre sottotitoli, dati e didascalie prima di pubblicare.
+
+Il repository è pubblico: Artifact e log sono accessibili ad altri utenti GitHub. Usa solo materiale che può diventare pubblico.
+
+## Pubblicazione
+È disattivata. La casella **PUBBLICA SUBITO** di *Run workflow* invia il video, senza ulteriori conferme, a tutti i canali con credenziali configurate. Le credenziali non vengono passate al programma se la casella è vuota.
+
+## Se l'esecuzione è rossa
+Non è stato prodotto un MP4 oppure un passaggio è fallito: il motivo è nel log del passaggio segnato in rosso.
+
+## Secrets (Settings → Secrets and variables → Actions)
+- `GEMINI_API_KEY`: necessaria per scegliere il taglio e scrivere le didascalie. La trascrizione viene inviata a Gemini.
+- Solo per pubblicare: `FB_PAGE_ID_5STELLEW`, `FB_PAGE_ACCESS_TOKEN`, `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`.
+- `YT_COOKIES_B64` non è più usato dal workflow e può essere eliminato.

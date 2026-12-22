@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Runner Serverless 100% Gratuito (GitHub Actions Cron / Cloud Job).
-Nessun server o VPS da pagare: si sveglia in cloud, scansiona i canali social,
-scarica e trascrive (o usa API), monta il video animato con Remotion,
-pubblica gratis via API ufficiali dirette su Facebook (5stellew), Instagram, YouTube Shorts, TikTok, X,
-invia il video su Telegram e salva lo storico in state/history.json.
+"""Runner serverless (GitHub Actions, avvio manuale).
+Con LOCAL_VIDEO monta un file video dell'operatore con Remotion, senza scaricare nulla.
+La pubblicazione (Facebook, YouTube, Instagram, Telegram, TikTok) avviene solo con PUBLISH_ENABLED=true.
+Se non viene prodotto alcun MP4 il processo termina con errore.
 """
 import datetime as dt
 import json
 import logging
 import os
+import re
+import shutil
+import sys
 from pathlib import Path
 
 import yaml
@@ -27,6 +29,31 @@ STATE_DIR = ROOT / "state"
 STATE_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = STATE_DIR / "agent_5stellew.db"
 HISTORY_JSON = STATE_DIR / "history.json"
+OUTPUT_DIR = ROOT / "data" / "outputs"
+VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v"}
+# Un file dell'operatore fino a questa durata viene montato per intero.
+MAX_FULL_CLIP_SEC = 65.0
+
+
+def publishing_enabled() -> bool:
+    """La pubblicazione richiede un consenso esplicito a ogni esecuzione."""
+    return os.environ.get("PUBLISH_ENABLED", "").strip().lower() == "true"
+
+
+def publish_or_hold(publisher, out_file: Path, captions: dict) -> tuple[dict, str]:
+    """Pubblica solo se abilitato; restituisce esiti ed etichetta per lo storico."""
+    if not publishing_enabled():
+        logger.info("Pubblicazione disattivata: il video resta solo come Artifact.")
+        return {}, "RENDERED_ONLY"
+    results = publisher.publish_all_free(out_file, captions)
+    published = any("OK" in v for k, v in results.items() if k != "telegram_package")
+    return results, "PUBLISHED" if published else "RENDERED_TELEGRAM"
+
+
+def write_captions(out_file: Path, captions: dict) -> None:
+    """Affianca al video le didascalie pronte da copiare."""
+    text = "\n\n".join(f"=== {name.upper()} ===\n{value}" for name, value in captions.items())
+    out_file.with_suffix(".txt").write_text(text + "\n", encoding="utf-8")
 
 
 def sync_curro_folder_to_db(scout: SocialScout, media: MediaPipeline):
@@ -110,13 +137,14 @@ def process_candidate(cand, brain, media, publisher, curro_archive, force_url):
             curro_dur = float(match["duration_sec"])
             curro_words = media.transcribe_file(curro_clip)
 
-    out_file = ROOT / "data" / "outputs" / f"{dt.date.today().isoformat()}_{vid}.mp4"
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    out_file = OUTPUT_DIR / f"{dt.date.today().isoformat()}_{vid}.mp4"
     media.render_remotion(
         plan, primary_mp4, primary_dur, words, curro_clip, curro_dur, curro_words, out_file
     )
 
-    pub_results = publisher.publish_all_free(out_file, plan.get("captions", {}))
-    status_label = "PUBLISHED" if any("OK" in v for v in pub_results.values()) else "RENDERED_TELEGRAM"
+    write_captions(out_file, plan.get("captions", {}))
+    pub_results, status_label = publish_or_hold(publisher, out_file, plan.get("captions", {}))
 
     with sqlite3.connect(DB_PATH) as conn:
         conn.execute(
@@ -129,6 +157,72 @@ def process_candidate(cand, brain, media, publisher, curro_archive, force_url):
     export_web_dashboard_json()
     logger.info("Ciclo completato con successo: %s -> %s", out_file.name, pub_results)
     return True
+
+
+def normalize_cut(plan: dict, duration: float) -> dict:
+    """Riporta il taglio proposto dall'IA dentro la durata reale del file."""
+    if duration <= MAX_FULL_CLIP_SEC:
+        start, end = 0.0, duration
+    else:
+        start = min(max(0.0, float(plan["start_sec"])), duration)
+        end = min(float(plan["end_sec"]), duration)
+        if end - start < 5.0:
+            raise ValueError(f"Taglio non valido proposto dall'IA: {start:.1f}-{end:.1f}s")
+    return {**plan, "mode": "single", "matched_curro_clip_id": None, "start_sec": start, "end_sec": end}
+
+
+def process_local_video(source: Path, speaker: str, title: str, brain, media, publisher) -> Path:
+    """Monta un video fornito dall'operatore. Nessun download da piattaforme esterne."""
+    if not source.is_file():
+        raise FileNotFoundError(f"File video non trovato: {source}")
+    if source.suffix.lower() not in VIDEO_EXTENSIONS:
+        raise ValueError(f"Formato non supportato ({source.suffix}): usa MP4, MOV o M4V")
+
+    slug = re.sub(r"[^A-Za-z0-9_-]+", "-", source.stem).strip("-")[:40] or "video"
+    job_dir = ROOT / "data" / "jobs" / slug
+    job_dir.mkdir(parents=True, exist_ok=True)
+    duration = media._probe_duration(source)
+    logger.info("File dell'operatore: %s (%.1fs)", source.name, duration)
+
+    words = media.transcribe_file(source)
+    if len(words) < 5:
+        raise ValueError("Parlato non riconosciuto nel video: servono almeno alcune parole udibili")
+
+    cand = {
+        "video_id": slug, "source_name": speaker, "role": "operatore", "title": title or source.stem,
+        "url": "", "duration": duration, "outlier_ratio": 1.0,
+    }
+    plan = normalize_cut(brain.select_viral_cut(cand, words, []), duration)
+    plan["speaker_tag"] = speaker
+
+    # MediaPipeline taglia da questo file, se presente, invece di scaricare.
+    shutil.copy2(source, job_dir / "fallback_full.mp4")
+    primary_mp4, primary_dur = media.download_and_crop_vertical(
+        "", plan["start_sec"], plan["end_sec"], job_dir / "primary_9x16.mp4"
+    )
+
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    out_file = OUTPUT_DIR / f"{dt.date.today().isoformat()}_{slug}.mp4"
+    media.render_remotion(plan, primary_mp4, primary_dur, words, None, 0.0, [], out_file)
+    captions = plan.get("captions", {})
+    write_captions(out_file, captions)
+    pub_results, status_label = publish_or_hold(publisher, out_file, captions)
+
+    import sqlite3
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO processed_videos VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (slug, speaker, "operatore", cand["title"], "", 1.0, int(plan.get("viral_score", 0)),
+             status_label, out_file.name, json.dumps(captions, ensure_ascii=False),
+             dt.datetime.now().isoformat(timespec="seconds")),
+        )
+    export_web_dashboard_json()
+    logger.info("Video pronto: %s -> %s", out_file.name, pub_results or status_label)
+    return out_file
+
+
+def produced_videos() -> list[Path]:
+    return [p for p in OUTPUT_DIR.glob("*.mp4") if p.stat().st_size > 0]
 
 
 def process_candidates(candidates, brain, media, publisher, curro_archive, force_url):
@@ -149,12 +243,20 @@ def process_candidates(candidates, brain, media, publisher, curro_archive, force
         export_web_dashboard_json()
 
 
-def main():
+def main() -> int:
     CONFIG["video_engine"]["remotion_dir"] = str(ROOT / "remotion-kit")
     scout = SocialScout(DB_PATH, CONFIG)
     brain = EditorialBrain(ROOT / "src/agent/rules_5stellew.json", CONFIG)
     media = MediaPipeline(ROOT / "data/jobs", CONFIG)
     publisher = DirectFreeMultiPublisher(CONFIG)
+
+    local_video = os.environ.get("LOCAL_VIDEO", "").strip()
+    if local_video:
+        process_local_video(
+            Path(local_video), os.environ.get("FORCE_SPEAKER", "").strip() or "Giovanni Currò",
+            os.environ.get("VIDEO_TITLE", "").strip(), brain, media, publisher,
+        )
+        return exit_code()
 
     sync_curro_folder_to_db(scout, media)
     curro_archive = scout.list_curro_archive()
@@ -178,10 +280,18 @@ def main():
     if not candidates:
         logger.info("Nessun nuovo video candidato da elaborare in questo turno.")
         export_web_dashboard_json()
-        return
+        return exit_code()
 
     process_candidates(candidates, brain, media, publisher, curro_archive, force_url)
+    return exit_code()
+
+
+def exit_code() -> int:
+    if produced_videos():
+        return 0
+    logger.error("Nessun MP4 prodotto: esecuzione fallita.")
+    return 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
