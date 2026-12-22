@@ -31,9 +31,9 @@ sources:
   curro_local_archive_dir: "data/curro_archive"
 
 ai_brain:
-  # ZERO TOKEN CLAUDE PRO: usa Gemini 2.5 Flash API (free tier / ~2 EUR mese) o DeepSeek / OpenAI-compatible
+  # Gemini 2.5 Flash non è disponibile per i progetti nuovi: usa un modello stabile corrente.
   provider: "gemini"               # opzioni: "gemini" | "openai_compatible"
-  model: "gemini-2.5-flash"
+  model: "gemini-3.5-flash-lite"
   openai_base_url: "https://api.deepseek.com/v1"
 
 video_engine:

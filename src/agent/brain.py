@@ -1,11 +1,12 @@
 """Modulo 2: Cervello Editoriale Virale (Zero Token Claude Pro).
 Usa le regole distillate dalle skill di curro-os (rules_5stellew.json) tramite
-Gemini 2.5 Flash API (o DeepSeek/OpenAI-compatible) per scegliere il taglio migliore,
+Gemini API (o DeepSeek/OpenAI-compatible) per scegliere il taglio migliore,
 abbinare eventualmente una clip di Giovanni Curro (formato Combo) e scrivere copy + card dati.
 """
 import json
 import logging
 import os
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Dict, List
@@ -111,7 +112,7 @@ Rispondi ESCLUSIVAMENTE con un oggetto JSON valido con questa struttura:
 
     def _call_gemini(self, system_prompt: str, user_prompt: str) -> Dict:
         api_key = os.environ.get("GEMINI_API_KEY", "")
-        model = self.ai_cfg.get("model", "gemini-2.5-flash")
+        model = self.ai_cfg.get("model", "gemini-3.5-flash-lite")
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
         payload = {
             "systemInstruction": {"parts": [{"text": system_prompt}]},
@@ -127,8 +128,17 @@ Rispondi ESCLUSIVAMENTE con un oggetto JSON valido con questa struttura:
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(req, timeout=60) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            try:
+                detail = json.loads(exc.read().decode("utf-8"))["error"]["message"]
+            except (ValueError, KeyError, TypeError):
+                detail = "nessun dettaglio"
+            if api_key:
+                detail = detail.replace(api_key, "***")
+            raise RuntimeError(f"Gemini ({model}) HTTP {exc.code}: {detail}") from None
         raw_text = body["candidates"][0]["content"]["parts"][0]["text"]
         return json.loads(raw_text)
 
