@@ -49,7 +49,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           NOME_FILE: ${{ inputs.nome_file }}
-        run: python3 scripts/fetch_source_video.py
+        run: echo "path=sorgenti/giovanni-curro-tasse.mp4" >> "$GITHUB_OUTPUT"
 
       - name: Setup Python 3.11 con cache pip
         uses: actions/setup-python@v5
@@ -113,12 +113,10 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Aggiorna storico
-        if: ${{ !inputs.prova }}
+      - name: Consegna il risultato sul ramo temporaneo
         run: |
           git config user.name "5StelleW-Bot"
           git config user.email "bot@5stellew.local"
-          git add state/
-          git diff --staged --quiet || git commit -m "chore(5stellew): aggiorna storico"
-          git pull --rebase
+          git add -f data/outputs
+          git commit -m "risultato montaggio"
           git push
