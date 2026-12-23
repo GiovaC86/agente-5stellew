@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -24,6 +25,8 @@ class TikTokContentPostingClient:
     MIN_CHUNK_SIZE = 5_000_000
     MAX_CHUNK_SIZE = 64_000_000
     MAX_CHUNKS = 1000
+    STATUS_ATTEMPTS = 10
+    STATUS_WAIT_SEC = 6
 
     def __init__(
         self,
@@ -55,12 +58,10 @@ class TikTokContentPostingClient:
         if video_size <= 0:
             raise TikTokPublishError("Il file MP4 TikTok è vuoto")
         chunk_size = min(self.DEFAULT_CHUNK_SIZE, video_size)
-        chunk_count = (video_size + chunk_size - 1) // chunk_size
-        last_chunk_size = video_size - (chunk_count - 1) * chunk_size
-        if chunk_count > 1 and last_chunk_size < self.MIN_CHUNK_SIZE:
-            chunk_count -= 1
-            if chunk_count == 1:
-                chunk_size = video_size
+        # TikTok arrotonda per difetto: i byte residui finiscono nell'ultimo chunk.
+        chunk_count = video_size // chunk_size
+        if chunk_count == 1:
+            chunk_size = video_size
         if not 1 <= chunk_count <= self.MAX_CHUNKS:
             raise TikTokPublishError("Il piano TikTok deve contenere da 1 a 1.000 chunk")
 
@@ -105,10 +106,15 @@ class TikTokContentPostingClient:
             raise TikTokPublishError("TikTok non ha restituito un upload_url HTTPS valido")
 
         self._upload_chunks(video_path, upload_url, video_size, chunk_size, chunk_count)
-        status_data = self._post_json(
-            self.STATUS_URL, {"publish_id": publish_id}, access_token, "verifica stato"
-        ).get("data", {})
-        status = status_data.get("status", "UNKNOWN")
+        for attempt in range(self.STATUS_ATTEMPTS):
+            if attempt:
+                time.sleep(self.STATUS_WAIT_SEC)
+            status_data = self._post_json(
+                self.STATUS_URL, {"publish_id": publish_id}, access_token, "verifica stato"
+            ).get("data", {})
+            status = status_data.get("status", "UNKNOWN")
+            if status in ("FAILED", "SEND_TO_USER_INBOX", "PUBLISH_COMPLETE"):
+                break
         if status == "FAILED":
             fail_reason = status_data.get("fail_reason", "unknown")
             raise TikTokPublishError(f"Elaborazione TikTok fallita ({fail_reason})")
