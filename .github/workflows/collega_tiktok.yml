@@ -1,0 +1,29 @@
+name: 5 Stelle W — Collega TikTok
+
+# Solo avvio manuale: salva nei secrets l'autorizzazione del proprio account TikTok.
+on:
+  workflow_dispatch:
+    inputs:
+      codice:
+        description: 'Codice copiato dalla pagina di collegamento TikTok (vale una volta sola)'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: autonomous-5stellew-cycle
+  cancel-in-progress: false
+
+jobs:
+  collega:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scambia il codice e salva l'autorizzazione
+        env:
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_REFRESH_TOKEN_STORE_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN_STORE_TOKEN }}
+        run: python3 scripts/tiktok_link_account.py

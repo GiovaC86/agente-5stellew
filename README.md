@@ -15,6 +15,18 @@ Il repository è pubblico: Artifact e log sono accessibili ad altri utenti GitHu
 ## Pubblicazione
 È disattivata. La casella **PUBBLICA SUBITO** di *Run workflow* invia il video, senza ulteriori conferme, a tutti i canali con credenziali configurate. Le credenziali non vengono passate al programma se la casella è vuota.
 
+## Bozze su TikTok
+La casella **BOZZA** di *Run workflow* invia il reel solo alla inbox TikTok dell'account collegato: lo completi e pubblichi tu dall'app. La didascalia non viaggia con la bozza, copiala dal file `.txt`.
+
+Collegamento, da fare una volta:
+1. Nel portale TikTok apri la scheda **Sandbox** e copia *Client key* e *Client secret* (non quelli di Production).
+2. Su GitHub crea un token *fine-grained* limitato a questo repository, con permesso **Secrets: Read and write**.
+3. In *Settings → Secrets and variables → Actions* aggiungi `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` e `TIKTOK_REFRESH_TOKEN_STORE_TOKEN` (il token del punto 2).
+4. Apri la [pagina di collegamento](https://giovac86.github.io/agente-5stellew/tiktok-demo.html), incolla la *Client key*, costruisci il link, autorizza e copia il codice.
+5. Avvia subito **Actions → 5 Stelle W — Collega TikTok** con quel codice: `TIKTOK_REFRESH_TOKEN` viene salvato da solo.
+
+Se il token GitHub scade o TikTok revoca l'accesso, ripeti il collegamento.
+
 ## Se l'esecuzione è rossa
 Non è stato prodotto un MP4 oppure un passaggio è fallito: il motivo è nel log del passaggio segnato in rosso.
 

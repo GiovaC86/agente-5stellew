@@ -21,6 +21,11 @@ on:
         type: boolean
         required: false
         default: false
+      bozza_tiktok:
+        description: 'Invia il reel come BOZZA al mio TikTok (non viene pubblicato)'
+        type: boolean
+        required: false
+        default: false
       pubblica:
         description: 'PUBBLICA SUBITO sui social collegati (lascia vuoto per avere solo il file)'
         type: boolean
@@ -122,3 +127,13 @@ jobs:
           git diff --staged --quiet || git commit -m "chore(5stellew): aggiorna storico"
           git pull --rebase
           git push
+
+      # Solo bozza: nessun altro canale riceve il video. Con "pubblica" TikTok è già gestito sopra.
+      - name: Invia la bozza a TikTok
+        if: ${{ inputs.bozza_tiktok && (inputs.prova || !inputs.pubblica) }}
+        env:
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+          TIKTOK_REFRESH_TOKEN_STORE_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN_STORE_TOKEN }}
+        run: python3 scripts/tiktok_send_draft.py
